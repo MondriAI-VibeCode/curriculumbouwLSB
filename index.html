@@ -35,6 +35,23 @@
       break-inside: avoid !important;
     }
 
+    /* Drag & Drop visuele feedback */
+    .period-dropzone {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .period-dropzone.drag-over {
+      background-color: #eef2ff !important;
+      border-color: #6366f1 !important;
+      box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.35);
+    }
+    .draggable-block.dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+    .draggable-block.drag-target-top {
+      border-top: 3px solid #f59e0b !important;
+    }
+
     @media print {
       body { background: white !important; }
       .no-print { display: none !important; }
@@ -58,6 +75,9 @@
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="toggleGlobalLock()" id="globalLockBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
           <i id="globalLockIcon" class="fa-solid fa-lock"></i> <span id="globalLockText">Curriculum Ontgrendelen</span>
+        </button>
+        <button onclick="changeFirebasePassword()" id="changePassBtn" class="hidden bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
+          <i class="fa-solid fa-key"></i> Wachtwoord
         </button>
         <button onclick="openImportModal()" class="bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm lock-disable">
           <i class="fa-solid fa-file-import"></i> Excel Import
@@ -120,9 +140,17 @@
             <i class="fa-solid fa-graduation-cap text-indigo-600"></i> Leerjaar & Crebo
           </h2>
           <div>
-            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Selecteer Leerjaar</label>
-            <select id="yearSelect" onchange="switchYear()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-            </select>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Selecteer Leerjaar (A-Z)</label>
+            <div class="flex gap-1.5">
+              <select id="yearSelect" onchange="switchYear()" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </select>
+              <button type="button" onclick="renameCurrentYear()" title="Naam van geselecteerd leerjaar aanpassen" class="bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="button" onclick="openDeleteYearModal()" title="Geselecteerd leerjaar verwijderen" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Gekoppelde Crebo / Kwalificatie</label>
@@ -143,36 +171,50 @@
           </div>
         </div>
 
-        <!-- Normering -->
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-          <div class="flex justify-between items-center mb-3">
-            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <i class="fa-solid fa-sliders text-indigo-600"></i> Streefnormen (Uren)
+        <!-- Normering (Eigen wachtwoord Niek1976! in Firestore) -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex justify-between items-center border-b pb-2 gap-2">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-indigo-600"></i> Streefnormen
             </h2>
-            <i id="normLockIcon" class="fa-solid fa-lock text-slate-400 text-lg"></i>
+            <div class="flex items-center gap-1">
+              <button type="button" id="changeNormPassBtn" onclick="changeNormsPassword()" class="hidden text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-800 px-2 py-1 rounded font-semibold transition" title="Wachtwoord streefnormen wijzigen">
+                <i class="fa-solid fa-key"></i>
+              </button>
+              <button type="button" id="normLockBtn" onclick="toggleNormsLock()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-semibold border border-slate-300 transition flex items-center gap-1.5">
+                <i id="normLockIcon" class="fa-solid fa-lock text-slate-500"></i>
+                <span id="normLockText">Ontgrendelen</span>
+              </button>
+            </div>
           </div>
           <div class="space-y-3 text-sm">
             <div>
               <label class="block text-xs font-medium text-slate-600">BOT Streefnorm (Uur)</label>
-              <input type="number" id="normBOT" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-70 focus:ring-2 focus:ring-indigo-500 lock-disable">
+              <input type="number" id="normBOT" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600">BPV Streefnorm (40 wk basis)</label>
-              <input type="number" id="normBPV" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-70 focus:ring-2 focus:ring-indigo-500 lock-disable">
+              <input type="number" id="normBPV" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600">Flexibele Uren Streefnorm</label>
-              <input type="number" id="normFlex" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-70 focus:ring-2 focus:ring-indigo-500 lock-disable">
+              <input type="number" id="normFlex" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
             </div>
           </div>
         </div>
 
-        <!-- Vak Toevoegen Formulier -->
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
-            <i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen
-          </h2>
-          <form onsubmit="addSubject(event)" class="space-y-3 text-sm">
+        <!-- Vak Toevoegen / Bewerken Formulier -->
+        <div id="subjectFormCard" class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3 transition-all">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h2 id="formHeading" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen
+            </h2>
+            <button type="button" id="cancelEditBtn" onclick="cancelEditSubject()" class="hidden text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded font-semibold">
+              Annuleren
+            </button>
+          </div>
+          <form onsubmit="saveSubjectForm(event)" class="space-y-3 text-sm">
+            <input type="hidden" id="editSubjectId" value="">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Naam van het vak</label>
               <input type="text" id="subjName" required placeholder="bijv. Didactiek of BPV Stage" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
@@ -190,15 +232,18 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Blok / Periode Indeling</label>
-              <select id="subjBlock" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                <option value="Blok 1">Blok 1</option>
-                <option value="Blok 2">Blok 2</option>
-                <option value="Blok 3">Blok 3</option>
-                <option value="Blok 4">Blok 4</option>
-                <option value="Halfjaar 1">Halfjaar 1 (Blok 1 & 2)</option>
-                <option value="Halfjaar 2">Halfjaar 2 (Blok 3 & 4)</option>
-                <option value="Heel Jaar">Heel Jaar (Blok 1 t/m 4)</option>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Periode Indeling</label>
+              <select id="subjBlock" onchange="handleBlockChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                <option value="Periode 1">Periode 1</option>
+                <option value="Periode 2">Periode 2</option>
+                <option value="Periode 3">Periode 3</option>
+                <option value="Periode 4">Periode 4</option>
+                <option value="Periode 1 & 2">Periode 1 & 2 (Halfjaar 1)</option>
+                <option value="Periode 2 & 3">Periode 2 & 3</option>
+                <option value="Periode 3 & 4">Periode 3 & 4 (Halfjaar 2)</option>
+                <option value="Periode 1, 2 & 3">Periode 1, 2 & 3</option>
+                <option value="Periode 2, 3 & 4">Periode 2, 3 & 4</option>
+                <option value="Heel Jaar" selected>Heel Jaar (Periode 1 t/m 4)</option>
               </select>
             </div>
 
@@ -206,21 +251,22 @@
               <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Duur (weken)</label>
                 <select id="subjDuration" onchange="recalculateHours('duration')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                  <option value="32">Heel jaar (32 wk)</option>
-                  <option value="16">Half jaar (16 wk)</option>
-                  <option value="8">1 Blok (8 wk)</option>
+                  <option value="32" selected>Heel jaar (32 wk)</option>
+                  <option value="24">3 Periodes (24 wk)</option>
+                  <option value="16">2 Periodes (16 wk)</option>
+                  <option value="8">1 Periode (8 wk)</option>
                   <option value="40">BPV (40 wk)</option>
                 </select>
               </div>
               <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Uren per week</label>
-                <input type="number" step="0.1" id="subjHoursWeek" min="0" value="2" oninput="recalculateHours('week')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                <input type="number" step="0.25" id="subjHoursWeek" min="0" value="2" oninput="recalculateHours('week')" placeholder="bijv. 0,75" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
               </div>
             </div>
 
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Totaal uren over periode</label>
-              <input type="number" step="1" id="subjTotalHours" min="0" value="64" oninput="recalculateHours('total')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 bg-slate-50 lock-disable">
+              <input type="number" step="0.25" id="subjTotalHours" min="0" value="64" oninput="recalculateHours('total')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 bg-slate-50 lock-disable">
             </div>
 
             <div>
@@ -249,7 +295,7 @@
               </div>
             </div>
             
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable">
+            <button type="submit" id="submitSubjectBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable">
               Toevoegen aan Curriculum
             </button>
           </form>
@@ -319,53 +365,64 @@
               </div>
             </div>
 
-            <!-- Blokken Matrix -->
+            <!-- Perioderooster Matrix met Drag & Drop en Alle Vakken Verwijderen -->
             <div class="pdf-avoid-break space-y-3 pt-2 border-t border-slate-200">
-              <div class="flex justify-between items-center">
-                <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                  <i class="fa-solid fa-calendar-days text-indigo-600"></i> Overzicht Vakken per Blok & Periode
-                </h3>
+              <div class="flex justify-between items-center flex-wrap gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-days text-indigo-600"></i> Roosteroverzicht per Periode (Periode 1 t/m 4)
+                  </h3>
+                  <span id="dragHintText" class="text-[11px] text-slate-500 block">Sleep vakblokjes naar een andere periode of wijzig de volgorde</span>
+                </div>
+                <button type="button" onclick="openClearAllModal()" class="no-print bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 lock-disable">
+                  <i class="fa-solid fa-trash"></i> Alle vakken wissen
+                </button>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 min-h-[180px] flex flex-col">
-                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between">
-                    <span>Blok 1</span>
-                    <span id="b1BOT" class="text-indigo-700 font-mono">0u BOT</span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                     ondragover="handlePeriodDragOver(event)"
+                     ondragleave="handlePeriodDragLeave(event)"
+                     ondrop="handlePeriodDrop(event, 1)">
+                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                    <span>Periode 1</span>
+                    <span id="b1BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
                   </div>
                   <div id="block1Canvas" class="space-y-1.5 flex-1"></div>
                 </div>
 
-                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 min-h-[180px] flex flex-col">
-                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between">
-                    <span>Blok 2</span>
-                    <span id="b2BOT" class="text-indigo-700 font-mono">0u BOT</span>
+                <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                     ondragover="handlePeriodDragOver(event)"
+                     ondragleave="handlePeriodDragLeave(event)"
+                     ondrop="handlePeriodDrop(event, 2)">
+                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                    <span>Periode 2</span>
+                    <span id="b2BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
                   </div>
                   <div id="block2Canvas" class="space-y-1.5 flex-1"></div>
                 </div>
 
-                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 min-h-[180px] flex flex-col">
-                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between">
-                    <span>Blok 3</span>
-                    <span id="b3BOT" class="text-indigo-700 font-mono">0u BOT</span>
+                <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                     ondragover="handlePeriodDragOver(event)"
+                     ondragleave="handlePeriodDragLeave(event)"
+                     ondrop="handlePeriodDrop(event, 3)">
+                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                    <span>Periode 3</span>
+                    <span id="b3BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
                   </div>
                   <div id="block3Canvas" class="space-y-1.5 flex-1"></div>
                 </div>
 
-                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 min-h-[180px] flex flex-col">
-                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between">
-                    <span>Blok 4</span>
-                    <span id="b4BOT" class="text-indigo-700 font-mono">0u BOT</span>
+                <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                     ondragover="handlePeriodDragOver(event)"
+                     ondragleave="handlePeriodDragLeave(event)"
+                     ondrop="handlePeriodDrop(event, 4)">
+                  <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                    <span>Periode 4</span>
+                    <span id="b4BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
                   </div>
                   <div id="block4Canvas" class="space-y-1.5 flex-1"></div>
                 </div>
-              </div>
-
-              <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2">
-                  Jaaroverschrijdende Vakken / BPV (Halfjaar & Heel Jaar)
-                </div>
-                <div id="multiBlockCanvas" class="flex flex-wrap gap-2"></div>
               </div>
             </div>
           </div>
@@ -506,10 +563,73 @@
       <div id="modalBody" class="space-y-3 text-sm"></div>
 
       <div class="flex justify-between items-center pt-3 border-t">
-        <button id="modalDeleteBtn" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1 lock-disable">
-          <i class="fa-solid fa-trash"></i> Verwijderen
-        </button>
+        <div class="flex gap-2">
+          <button id="modalEditBtn" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1 lock-disable">
+            <i class="fa-solid fa-pen"></i> Bewerken
+          </button>
+          <button id="modalDeleteBtn" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1 lock-disable">
+            <i class="fa-solid fa-trash"></i> Verwijderen
+          </button>
+        </div>
         <button onclick="closeModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-1.5 rounded-lg text-xs font-semibold transition">Sluiten</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bevestigingsmodal Alle Vakken Verwijderen (Tussenstap GOEDKEUREN) -->
+  <div id="clearAllModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 border-2 border-rose-200">
+      <div class="flex justify-between items-start border-b pb-3">
+        <h3 class="text-lg font-bold text-rose-700 flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation"></i> Alle vakken verwijderen
+        </h3>
+        <button onclick="closeClearAllModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-700">
+        <p>Je staat op het punt om <strong>alle vakken</strong> uit <span id="clearAllYearLabel" class="font-bold text-slate-900">dit leerjaar</span> definitief te verwijderen.</p>
+        <p class="bg-rose-50 border border-rose-200 p-2.5 rounded text-rose-900 font-medium">
+          Typ het woord <strong class="font-mono underline">GOEDKEUREN</strong> in hoofdletters om deze actie te bevestigen:
+        </p>
+        <input type="text" id="clearAllConfirmInput" oninput="validateClearAllInput()" placeholder="Typ GOEDKEUREN..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono uppercase focus:ring-2 focus:ring-rose-500 focus:outline-none">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeClearAllModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg text-xs font-semibold transition">
+          Annuleren
+        </button>
+        <button type="button" id="confirmClearAllBtn" disabled onclick="executeClearAllSubjects()" class="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-trash"></i> Definitief Wissen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bevestigingsmodal Leerjaar Verwijderen (Tussenstap GOEDKEUREN) -->
+  <div id="deleteYearModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 no-print">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 border-2 border-rose-200">
+      <div class="flex justify-between items-start border-b pb-3">
+        <h3 class="text-lg font-bold text-rose-700 flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation"></i> Leerjaar verwijderen
+        </h3>
+        <button onclick="closeDeleteYearModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-700">
+        <p>Je staat op het punt om het volledige leerjaar <span id="deleteYearNameLabel" class="font-bold text-slate-900">dit leerjaar</span> inclusief alle bijbehorende vakken en uren definitief te verwijderen.</p>
+        <p class="bg-rose-50 border border-rose-200 p-2.5 rounded text-rose-900 font-medium">
+          Typ het woord <strong class="font-mono underline">GOEDKEUREN</strong> in hoofdletters om dit leerjaar te verwijderen:
+        </p>
+        <input type="text" id="deleteYearConfirmInput" oninput="validateDeleteYearInput()" placeholder="Typ GOEDKEUREN..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono uppercase focus:ring-2 focus:ring-rose-500 focus:outline-none">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeDeleteYearModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg text-xs font-semibold transition">
+          Annuleren
+        </button>
+        <button type="button" id="confirmDeleteYearBtn" disabled onclick="executeDeleteYear()" class="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-trash"></i> Leerjaar Verwijderen
+        </button>
       </div>
     </div>
   </div>
@@ -545,7 +665,13 @@
       </div>
 
       <div class="space-y-3 text-xs text-slate-600">
-        <p>Upload een Excel-bestand (.xlsx / .xls) met de bekende kolomstructuur.</p>
+        <p>Upload een Excel-bestand (.xlsx / .xls) voor het geselecteerde leerjaar met de volgende kolomkoppen op rij 1:</p>
+        <div class="bg-slate-50 p-2.5 rounded border font-mono text-[11px] text-slate-800">
+          Vaknaam | Categorie | Blok | Duur | Totaal Uren | Uren per week | Inhoud
+        </div>
+        <button type="button" onclick="downloadExcelTemplate()" class="text-indigo-600 hover:text-indigo-800 font-semibold underline flex items-center gap-1">
+          <i class="fa-solid fa-file-arrow-down"></i> Download voorbeeld Excel-sjabloon (.xlsx)
+        </button>
       </div>
 
       <div class="pt-2">
@@ -565,7 +691,7 @@
   <!-- JavaScript Logica & Firestore Cloud Integratie -->
   <script>
     // -------------------------------------------------------------
-    // FIREBASE INITIALISATIE MET JOUW SPECIFIEKE PROJECT GEGEVENS
+    // FIREBASE INITIALISATIE
     // -------------------------------------------------------------
     const firebaseConfig = {
       apiKey: "AIzaSyBGFBI0-TAHeMYQMV2SxnNpxD9Qpoo90_c",
@@ -577,7 +703,6 @@
       measurementId: "G-MFKJMS7MTB"
     };
 
-    // Initialiseer Firebase Apps & Analytics
     firebase.initializeApp(firebaseConfig);
     firebase.analytics();
     const db = firebase.firestore();
@@ -587,7 +712,7 @@
     const NIV4_CREBOS = ['27183','27184','27185','27186'];
 
     const KWALIFICATIEDOSSIER_EISEN = [
-      // KERNTACK B1-K1: Biedt een les of training aan (Niveau 3 & 4)
+      // KERNTAAK B1-K1: Biedt een les of training aan (Niveau 3 & 4)
       { id: 'B1K1_V_ALG_1', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van relevante wet- en regelgeving', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_V_ALG_2', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van vaktermen in een moderne vreemde taal passend bij het werkveld', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_V_ALG_3', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van digitale hulpmiddelen, zoals trainingsapps of draagbare technologie', crebos: ALL_CREBOS_N34 },
@@ -645,7 +770,7 @@
       { id: 'B1K1_S_OC_6', kerntaak: 'B1-K1', type: 'Vaardigheid', cat: 'Organiseren en communiceren', tekst: 'kan feedbackvaardigheden toepassen', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_S_OC_7', kerntaak: 'B1-K1', type: 'Vaardigheid', cat: 'Organiseren en communiceren', tekst: 'kan plannen en organiseren', crebos: ALL_CREBOS_N34 },
 
-      // KERNTACK B1-K2: Organiseert een kleinschalig toernooi of evenement
+      // KERNTAAK B1-K2: Organiseert een kleinschalig toernooi of evenement
       { id: 'B1K2_S_ALG_1', kerntaak: 'B1-K2', type: 'Vaardigheid', cat: 'Algemeen', tekst: 'kan digitale vaardigheden toepassen bij de werkzaamheden', crebos: ALL_CREBOS_N34 },
       { id: 'B1K2_V_ALG_1', kerntaak: 'B1-K2', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van relevante procedures en voorschriften van de organisatie', crebos: ALL_CREBOS_N34 },
       { id: 'B1K2_S_ALG_2', kerntaak: 'B1-K2', type: 'Vaardigheid', cat: 'Algemeen', tekst: 'kan protocollen en richtlijnen toepassen met betrekking tot: gezondheid, hygiëne, veiligheid, calamiteiten, duurzaamheid, kwaliteitszorg, ergonomisch werken, kostenbewust werken', crebos: ALL_CREBOS_N34 },
@@ -703,7 +828,7 @@
       { id: 'P2K1_S_12', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan rapportagevaardigheden toepassen (schriftelijk en mondeling)', crebos: ['27183'] },
       { id: 'P2K1_S_13', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan draagvlak creëren en behouden', crebos: ['27183'] },
       { id: 'P2K1_S_14', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan vergadertechnieken toepassen', crebos: ['27183'] },
-      { id: 'P2K1_S_15', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan onderzoeksvaardigheden toepassen bij het onderzoeken van возможностей voor een SB-activiteitenprogramma', crebos: ['27183'] },
+      { id: 'P2K1_S_15', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan onderzoeksvaardigheden toepassen bij het onderzoeken van mogelijkheden voor een SB-activiteitenprogramma', crebos: ['27183'] },
       { id: 'P2K1_S_16', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan een netwerk opbouwen en onderhouden', crebos: ['27183'] },
       { id: 'P2K1_S_17', kerntaak: 'P2-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan belangen herkennen, betrokkenen aansturen en instrueren en plannen en organiseren', crebos: ['27183'] },
 
@@ -773,7 +898,7 @@
       { id: 'P4K1_S_5', kerntaak: 'P4-K1', type: 'Vaardigheid', cat: 'Begeleiden en Agogiek', tekst: 'kan adviseren over beweging in relatie tot een gezonde leefstijl', crebos: ['27185'] },
 
       { id: 'P4K1_V_11', kerntaak: 'P4-K1', type: 'Vakkennis', cat: 'Fysieke en sociale veiligheid', tekst: 'heeft brede kennis van de kenmerken van een fysiek en sociaal veilige SB-omgeving', crebos: ['27185'] },
-      { id: 'P4K1_S_6', kerntaak: 'P4-K1', type: 'Vaardigheid', cat: 'Fysieke en sociale veiligheid', tekst: 'kan signalen van sociale problematiek herkennen waaronder: huiselijk geweld, seksueel misbruik en mishandeling en daarop actie unternehmen volgens wet- en regelgeving en het beleid/protocol van de organisatie', crebos: ['27185'] },
+      { id: 'P4K1_S_6', kerntaak: 'P4-K1', type: 'Vaardigheid', cat: 'Fysieke en sociale veiligheid', tekst: 'kan signalen van sociale problematiek herkennen waaronder: huiselijk geweld, seksueel misbruik en mishandeling en daarop actie ondernemen volgens wet- en regelgeving en het beleid/protocol van de organisatie', crebos: ['27185'] },
       { id: 'P4K1_S_7', kerntaak: 'P4-K1', type: 'Vaardigheid', cat: 'Fysieke en sociale veiligheid', tekst: 'kan een fysiek en sociaal veilig sport- en beweegklimaat creëren, bevorderen en bewaken', crebos: ['27185'] },
 
       { id: 'P4K1_V_12', kerntaak: 'P4-K1', type: 'Vakkennis', cat: 'Doelgroepen en Ziektebeelden', tekst: 'heeft brede kennis van (inter) culturele verschillen', crebos: ['27185'] },
@@ -805,7 +930,7 @@
       { id: 'P5K1_V_8', kerntaak: 'P5-K1', type: 'Vakkennis', cat: 'Coachen', tekst: 'heeft brede en specialistische kennis van fysieke en mentale belasting van sporters/deelnemers', crebos: ['27186'] },
       { id: 'P5K1_V_9', kerntaak: 'P5-K1', type: 'Vakkennis', cat: 'Coachen', tekst: 'heeft brede kennis van sportpsychologische aspecten gericht op de (mentale) begeleiding van sporters/deelnemers', crebos: ['27186'] },
       { id: 'P5K1_V_10', kerntaak: 'P5-K1', type: 'Vakkennis', cat: 'Coachen', tekst: 'heeft kennis van diverse methoden om het vaardigheidsniveau van een deelnemer te beoordelen', crebos: ['27186'] },
-      { id: 'P5K1_V_11', kerntaak: 'P5-K1', type: 'Vakkennis', cat: 'Coachen', tekst: 'heeft kennis van observatiemethodiken in relatie tot de werkzaamheden', crebos: ['27186'] },
+      { id: 'P5K1_V_11', kerntaak: 'P5-K1', type: 'Vakkennis', cat: 'Coachen', tekst: 'heeft kennis van observatiemethodieken in relatie tot de werkzaamheden', crebos: ['27186'] },
       { id: 'P5K1_S_4', kerntaak: 'P5-K1', type: 'Vaardigheid', cat: 'Coachen', tekst: 'kan (opnames van) trainingen en wedstrijden/activiteiten observeren en analyseren', crebos: ['27186'] },
       { id: 'P5K1_S_5', kerntaak: 'P5-K1', type: 'Vaardigheid', cat: 'Coachen', tekst: 'kan een bewegingsanalyse maken', crebos: ['27186'] },
 
@@ -827,7 +952,7 @@
       { id: 'P5K1_S_15', kerntaak: 'P5-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan betrokkenen aansturen en instrueren', crebos: ['27186'] },
       { id: 'P5K1_S_16', kerntaak: 'P5-K1', type: 'Vaardigheid', cat: 'Organiseren, samenwerken en communiceren', tekst: 'kan plannen en organiseren', crebos: ['27186'] },
 
-      // PROFIEL PROJECTMATIG KERNTACK (P2-K2 / P3-K2 / P4-K2 / P5-K2)
+      // PROFIEL PROJECTMATIG KERNTAAK (P2-K2 / P3-K2 / P4-K2 / P5-K2)
       { id: 'PXK2_V_1', kerntaak: 'Projectmatig (K2)', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft brede en specialistische kennis van relevante wet- en regelgeving in relatie tot het SB-(deel) project', crebos: NIV4_CREBOS },
       
       { id: 'PXK2_V_2', kerntaak: 'Projectmatig (K2)', type: 'Vakkennis', cat: 'Sport en bewegen', tekst: 'heeft brede kennis van SB-locaties, materialen en middelen', crebos: NIV4_CREBOS },
@@ -874,6 +999,67 @@
     let activeViewMode = 'single';
     let selectedCompareYears = [];
     let isCurriculumLocked = true;
+    let curriculumPassword = '';
+
+    // Aparte vergrendelingsstatus voor Streefnormen (wachtwoord Niek1976! in Firestore)
+    let isNormsLocked = true;
+    let normsPassword = 'Niek1976!';
+
+    // Drag & Drop state
+    let draggedSubjectId = null;
+    let draggedFromPeriod = null;
+
+    // Hulpfunctie: haalt alle leerjaren op in alfabetische volgorde (natuurlijke sortering)
+    function getSortedYears() {
+      return Object.keys(curriculumData).sort((a, b) =>
+        a.localeCompare(b, 'nl', { sensitivity: 'base', numeric: true })
+      );
+    }
+
+    // Hulpfunctie: netjes kwartieren/decimalen tonen zonder onnodige nullen (bijv. 0,75, 1,5, 64)
+    function formatHours(val) {
+      const num = Math.round((parseFloat(val) || 0) * 100) / 100;
+      return num % 1 === 0 ? String(num) : num.toString().replace('.', ',');
+    }
+
+    // Hulpfunctie: vertaal periode-label naar lijst met periodenummers [1..4]
+    function getPeriodsForBlock(blockLabel) {
+      const b = String(blockLabel || '').toLowerCase();
+      if (b === 'periode 1' || b === 'blok 1') return [1];
+      if (b === 'periode 2' || b === 'blok 2') return [2];
+      if (b === 'periode 3' || b === 'blok 3') return [3];
+      if (b === 'periode 4' || b === 'blok 4') return [4];
+      if (b.includes('1, 2 & 3') || b.includes('1,2 & 3') || b.includes('1,2,3')) return [1, 2, 3];
+      if (b.includes('2, 3 & 4') || b.includes('2,3 & 4') || b.includes('2,3,4')) return [2, 3, 4];
+      if (b.includes('1 & 2') || b.includes('halfjaar 1')) return [1, 2];
+      if (b.includes('2 & 3')) return [2, 3];
+      if (b.includes('3 & 4') || b.includes('halfjaar 2')) return [3, 4];
+      return [1, 2, 3, 4]; // Heel Jaar
+    }
+
+    // Hulpfunctie: bereken het nieuwe periodelabel wanneer een blok wordt versleept naar targetPeriod
+    function shiftBlockToPeriod(currentBlock, fromPeriod, targetPeriod) {
+      const periods = getPeriodsForBlock(currentBlock);
+      const span = periods.length;
+
+      if (span >= 4) return 'Heel Jaar';
+
+      if (span === 1) {
+        return `Periode ${targetPeriod}`;
+      }
+
+      const offsetWithinSpan = fromPeriod ? Math.max(0, periods.indexOf(fromPeriod)) : 0;
+      let newStart = targetPeriod - offsetWithinSpan;
+      newStart = Math.max(1, Math.min(4 - span + 1, newStart));
+
+      if (span === 2) {
+        return `Periode ${newStart} & ${newStart + 1}`;
+      }
+      if (span === 3) {
+        return `Periode ${newStart}, ${newStart + 1} & ${newStart + 2}`;
+      }
+      return `Periode ${targetPeriod}`;
+    }
 
     function getInitialNorms(yearName) {
       const lower = yearName.toLowerCase();
@@ -886,30 +1072,53 @@
       return { bot: 550, bpv: 400, flex: 50 };
     }
 
-    // FIREBASE DATA FUNCTIES (VERVANGT LOKALE STORAGE)
+    // FIREBASE DATA & WACHTWOORD FUNCTIES
     function saveData() {
       db.collection('curriculum').doc('hoofd_data').set({
         curriculumData: curriculumData,
         isCurriculumLocked: isCurriculumLocked,
+        unlockPassword: curriculumPassword || 'mon1234',
+        isNormsLocked: isNormsLocked,
+        normsUnlockPassword: normsPassword || 'Niek1976!',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(err => console.error("Fout bij opslaan in Firebase Cloud:", err));
     }
 
     function initApp() {
-      // Realtime Luisteraar naar Firestore Database
       db.collection('curriculum').doc('hoofd_data').onSnapshot((doc) => {
         if (doc.exists) {
           const data = doc.data();
           curriculumData = data.curriculumData || {};
           isCurriculumLocked = data.isCurriculumLocked !== undefined ? data.isCurriculumLocked : true;
+          isNormsLocked = data.isNormsLocked !== undefined ? data.isNormsLocked : true;
+          
+          const updates = {};
+          if (data.unlockPassword) {
+            curriculumPassword = data.unlockPassword;
+          } else {
+            curriculumPassword = 'mon1234';
+            updates.unlockPassword = curriculumPassword;
+          }
 
-          selectedCompareYears = Object.keys(curriculumData);
+          if (data.normsUnlockPassword) {
+            normsPassword = data.normsUnlockPassword;
+          } else {
+            normsPassword = 'Niek1976!';
+            updates.normsUnlockPassword = normsPassword;
+          }
+
+          if (Object.keys(updates).length > 0) {
+            db.collection('curriculum').doc('hoofd_data').set(updates, { merge: true });
+          }
+
+          selectedCompareYears = getSortedYears();
           populateYearSelect();
           renderCompareCheckboxes();
           loadCurrentYearData();
           applyLockState();
         } else {
-          // Eerste keer inschakelen: vul de Cloud Database met de standaard leerjaren
+          curriculumPassword = 'mon1234';
+          normsPassword = 'Niek1976!';
           initDefaultData();
           saveData();
         }
@@ -937,25 +1146,77 @@
     function toggleGlobalLock() {
       if (isCurriculumLocked) {
         const pass = prompt('Voer het wachtwoord in om het geborgde curriculum te ontgrendelen:');
-        if (pass === 'mon1234') {
+        if (pass === null) return;
+        if (pass === curriculumPassword) {
           isCurriculumLocked = false;
           saveData();
           applyLockState();
-        } else if (pass !== null) {
+          renderDashboard();
+        } else {
           alert('Onjuist wachtwoord!');
         }
       } else {
+        cancelEditSubject();
         isCurriculumLocked = true;
+        saveData();
+        applyLockState();
+        renderDashboard();
+      }
+    }
+
+    function changeFirebasePassword() {
+      if (isCurriculumLocked) return;
+      const newPass = prompt('Voer een nieuw ontgrendelwachtwoord voor het curriculum in (wordt opgeslagen in Firebase):', curriculumPassword);
+      if (newPass === null) return;
+      const trimmed = newPass.trim();
+      if (trimmed.length < 4) {
+        alert('Het wachtwoord moet minimaal 4 tekens lang zijn.');
+        return;
+      }
+      curriculumPassword = trimmed;
+      saveData();
+      alert('Het nieuwe curriculum-wachtwoord is opgeslagen in Firebase.');
+    }
+
+    // APART WACHTWOORD VOOR STREEFNORMEN (Niek1976!)
+    function toggleNormsLock() {
+      if (isNormsLocked) {
+        const pass = prompt('Voer het wachtwoord in om de streefnormen te ontgrendelen:');
+        if (pass === null) return;
+        if (pass === normsPassword) {
+          isNormsLocked = false;
+          saveData();
+          applyLockState();
+        } else {
+          alert('Onjuist wachtwoord voor de streefnormen!');
+        }
+      } else {
+        isNormsLocked = true;
         saveData();
         applyLockState();
       }
     }
 
+    function changeNormsPassword() {
+      if (isNormsLocked) return;
+      const newPass = prompt('Voer een nieuw wachtwoord voor de streefnormen in (wordt opgeslagen in Firebase):', normsPassword);
+      if (newPass === null) return;
+      const trimmed = newPass.trim();
+      if (trimmed.length < 4) {
+        alert('Het wachtwoord moet minimaal 4 tekens lang zijn.');
+        return;
+      }
+      normsPassword = trimmed;
+      saveData();
+      alert('Het nieuwe wachtwoord voor de streefnormen is opgeslagen in Firebase.');
+    }
+
     function applyLockState() {
       const lockBtnText = document.getElementById('globalLockText');
       const lockBtnIcon = document.getElementById('globalLockIcon');
+      const changePassBtn = document.getElementById('changePassBtn');
       const badge = document.getElementById('borgingStatusBadge');
-      const normLockIcon = document.getElementById('normLockIcon');
+      const dragHintText = document.getElementById('dragHintText');
 
       document.querySelectorAll('.lock-disable').forEach(el => {
         if (el.tagName === 'BUTTON' || el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
@@ -969,15 +1230,46 @@
       if (isCurriculumLocked) {
         lockBtnText.textContent = 'Ontgrendelen (Bewerken)';
         lockBtnIcon.className = 'fa-solid fa-lock';
+        changePassBtn.classList.add('hidden');
         badge.className = "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
         badge.innerHTML = '<i class="fa-solid fa-shield-halved text-emerald-400"></i> <span>Geborgd & Vastgezet</span>';
-        normLockIcon.className = 'fa-solid fa-lock text-slate-400 text-lg';
+        if (dragHintText) dragHintText.textContent = 'Ontgrendel het curriculum om vakblokjes te verslepen of te ordenen';
       } else {
         lockBtnText.textContent = 'Borgen & Vergrendelen';
         lockBtnIcon.className = 'fa-solid fa-lock-open';
+        changePassBtn.classList.remove('hidden');
         badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
         badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief</span>';
-        normLockIcon.className = 'fa-solid fa-lock-open text-emerald-600 text-lg';
+        if (dragHintText) dragHintText.textContent = 'Sleep vakblokjes naar een andere periode of wijzig de volgorde binnen een kolom';
+      }
+
+      // Aparte status voor Streefnormen toepassen
+      const normLockBtn = document.getElementById('normLockBtn');
+      const normLockIcon = document.getElementById('normLockIcon');
+      const normLockText = document.getElementById('normLockText');
+      const changeNormPassBtn = document.getElementById('changeNormPassBtn');
+
+      document.querySelectorAll('.norm-lock-disable').forEach(el => {
+        el.disabled = isNormsLocked;
+        if (isNormsLocked) {
+          el.classList.add('bg-slate-100');
+          el.classList.remove('bg-white', 'border-emerald-400');
+        } else {
+          el.classList.remove('bg-slate-100');
+          el.classList.add('bg-white', 'border-emerald-400');
+        }
+      });
+
+      if (isNormsLocked) {
+        normLockIcon.className = 'fa-solid fa-lock text-slate-500';
+        normLockText.textContent = 'Ontgrendelen';
+        normLockBtn.className = 'text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-semibold border border-slate-300 transition flex items-center gap-1.5';
+        changeNormPassBtn.classList.add('hidden');
+      } else {
+        normLockIcon.className = 'fa-solid fa-lock-open text-emerald-600';
+        normLockText.textContent = 'Vergrendelen';
+        normLockBtn.className = 'text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-lg font-semibold border border-emerald-300 transition flex items-center gap-1.5';
+        changeNormPassBtn.classList.remove('hidden');
       }
     }
 
@@ -1006,31 +1298,141 @@
       }
     }
 
-    function populateYearSelect() {
+    // Vult dropdown op alfabetische volgorde
+    function populateYearSelect(preferredYear = null) {
       const select = document.getElementById('yearSelect');
-      const currentSelected = select.value;
+      const currentSelected = preferredYear || select.value;
+      const sortedYears = getSortedYears();
+
       select.innerHTML = '';
-      Object.keys(curriculumData).forEach(year => {
+      sortedYears.forEach(year => {
         const option = document.createElement('option');
         option.value = year;
         option.textContent = year;
         select.appendChild(option);
       });
+
       if (currentSelected && curriculumData[currentSelected]) {
         select.value = currentSelected;
+      } else if (sortedYears.length > 0) {
+        select.value = sortedYears[0];
       }
+    }
+
+    // Naam van het huidige leerjaar wijzigen en alfabetisch herordenen
+    function renameCurrentYear() {
+      if (isCurriculumLocked) {
+        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
+        return;
+      }
+
+      const select = document.getElementById('yearSelect');
+      const oldName = select.value;
+      if (!oldName || !curriculumData[oldName]) return;
+
+      const inputName = prompt('Pas de naam van dit leerjaar aan:', oldName);
+      if (inputName === null) return;
+
+      const newName = inputName.trim();
+      if (!newName || newName === oldName) return;
+
+      const duplicate = Object.keys(curriculumData).some(
+        y => y.toLowerCase() === newName.toLowerCase() && y !== oldName
+      );
+      if (duplicate) {
+        alert('Er bestaat al een leerjaar met deze naam!');
+        return;
+      }
+
+      curriculumData[newName] = curriculumData[oldName];
+      delete curriculumData[oldName];
+
+      selectedCompareYears = selectedCompareYears.map(y => (y === oldName ? newName : y));
+
+      saveData();
+      populateYearSelect(newName);
+      renderCompareCheckboxes();
+      loadCurrentYearData();
+    }
+
+    // -------------------------------------------------------------
+    // LEERJAAR VERWIJDEREN MET TUSSENSTAP 'GOEDKEUREN'
+    // -------------------------------------------------------------
+    function openDeleteYearModal() {
+      if (isCurriculumLocked) {
+        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
+        return;
+      }
+
+      const years = getSortedYears();
+      if (years.length <= 1) {
+        alert('Het laatst overgebleven leerjaar kan niet worden verwijderd.');
+        return;
+      }
+
+      const currentYear = document.getElementById('yearSelect').value;
+      if (!currentYear || !curriculumData[currentYear]) return;
+
+      const subjectCount = (curriculumData[currentYear].subjects || []).length;
+      document.getElementById('deleteYearNameLabel').textContent = `"${currentYear}" (${subjectCount} vakken)`;
+      document.getElementById('deleteYearConfirmInput').value = '';
+      document.getElementById('confirmDeleteYearBtn').disabled = true;
+      document.getElementById('deleteYearModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('deleteYearConfirmInput').focus(), 50);
+    }
+
+    function closeDeleteYearModal() {
+      document.getElementById('deleteYearModal').classList.add('hidden');
+      document.getElementById('deleteYearConfirmInput').value = '';
+    }
+
+    function validateDeleteYearInput() {
+      const val = document.getElementById('deleteYearConfirmInput').value.trim();
+      document.getElementById('confirmDeleteYearBtn').disabled = (val !== 'GOEDKEUREN');
+    }
+
+    function executeDeleteYear() {
+      if (isCurriculumLocked) return;
+      const val = document.getElementById('deleteYearConfirmInput').value.trim();
+      if (val !== 'GOEDKEUREN') return;
+
+      const years = getSortedYears();
+      if (years.length <= 1) {
+        closeDeleteYearModal();
+        return;
+      }
+
+      const currentYear = document.getElementById('yearSelect').value;
+      if (!currentYear || !curriculumData[currentYear]) return;
+
+      cancelEditSubject();
+      delete curriculumData[currentYear];
+      selectedCompareYears = selectedCompareYears.filter(y => y !== currentYear);
+
+      // Verwijder de sleutel ook expliciet via FieldValue.delete() in Firestore
+      db.collection('curriculum').doc('hoofd_data').update({
+        [`curriculumData.${currentYear}`]: firebase.firestore.FieldValue.delete(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(() => {
+        saveData();
+      });
+
+      closeDeleteYearModal();
+      populateYearSelect();
+      renderCompareCheckboxes();
+      loadCurrentYearData();
     }
 
     function renderCompareCheckboxes() {
       const container = document.getElementById('compareYearCheckboxes');
       container.innerHTML = '';
 
-      Object.keys(curriculumData).forEach(year => {
+      getSortedYears().forEach(year => {
         const isChecked = selectedCompareYears.includes(year);
         const label = document.createElement('label');
         label.className = `flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${isChecked ? 'bg-indigo-50 border-indigo-300 text-indigo-900' : 'bg-slate-50 border-slate-200 text-slate-600'}`;
         label.innerHTML = `
-          <input type="checkbox" value="${year}" ${isChecked ? 'checked' : ''} onchange="toggleCompareYear('${year}')" class="rounded text-indigo-600 focus:ring-indigo-500">
+          <input type="checkbox" value="${year}" ${isChecked ? 'checked' : ''} onchange="toggleCompareYear('${year.replace(/'/g, "\\'")}')" class="rounded text-indigo-600 focus:ring-indigo-500">
           <span>${year}</span>
         `;
         container.appendChild(label);
@@ -1045,7 +1447,7 @@
     }
 
     function selectAllYearsForCompare(select) {
-      selectedCompareYears = select ? Object.keys(curriculumData) : [];
+      selectedCompareYears = select ? getSortedYears() : [];
       renderCompareCheckboxes();
       renderCompareView();
     }
@@ -1056,7 +1458,7 @@
       const yearName = input.value.trim();
       if (!yearName) return;
 
-      if (curriculumData[yearName]) {
+      if (Object.keys(curriculumData).some(y => y.toLowerCase() === yearName.toLowerCase())) {
         alert('Dit leerjaar bestaat al!');
         return;
       }
@@ -1074,13 +1476,15 @@
       selectedCompareYears.push(yearName);
       input.value = '';
       saveData();
-      populateYearSelect();
+      populateYearSelect(yearName);
       renderCompareCheckboxes();
-      document.getElementById('yearSelect').value = yearName;
       loadCurrentYearData();
     }
 
-    function switchYear() { loadCurrentYearData(); }
+    function switchYear() {
+      cancelEditSubject();
+      loadCurrentYearData();
+    }
 
     function updateCreboForYear() {
       if (isCurriculumLocked) return;
@@ -1231,7 +1635,7 @@
     }
 
     function updateNorms() {
-      if (isCurriculumLocked) return;
+      if (isNormsLocked) return;
       const currentYear = document.getElementById('yearSelect').value;
       curriculumData[currentYear].norms = {
         bot: parseFloat(document.getElementById('normBOT').value) || 0,
@@ -1245,8 +1649,22 @@
     function handleCategoryChange() {
       const category = document.getElementById('subjCategory').value;
       const durationSelect = document.getElementById('subjDuration');
-      if (category === 'BPV') durationSelect.value = '40';
-      else if (durationSelect.value === '40') durationSelect.value = '32';
+      if (category === 'BPV') {
+        durationSelect.value = '40';
+        recalculateHours('duration');
+      } else {
+        handleBlockChange();
+      }
+    }
+
+    function handleBlockChange() {
+      const category = document.getElementById('subjCategory').value;
+      if (category === 'BPV') return;
+
+      const block = document.getElementById('subjBlock').value;
+      const periods = getPeriodsForBlock(block);
+      const durationSelect = document.getElementById('subjDuration');
+      durationSelect.value = String(periods.length * 8);
       recalculateHours('duration');
     }
 
@@ -1259,15 +1677,16 @@
       let totalHours = parseFloat(totalHoursInput.value) || 0;
 
       if (source === 'week' || source === 'duration') {
-        totalHours = Math.round(hoursWeek * weeks * 10) / 10;
+        totalHours = Math.round(hoursWeek * weeks * 100) / 100;
         totalHoursInput.value = totalHours;
       } else if (source === 'total') {
-        hoursWeek = Math.round((totalHours / weeks) * 10) / 10;
+        hoursWeek = Math.round((totalHours / weeks) * 100) / 100;
         hoursWeekInput.value = hoursWeek;
       }
     }
 
-    function addSubject(e) {
+    // VAK TOEVOEGEN OF BEWERKEN OPSLAAN
+    function saveSubjectForm(e) {
       e.preventDefault();
       if (isCurriculumLocked) {
         alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
@@ -1275,35 +1694,250 @@
       }
 
       const currentYear = document.getElementById('yearSelect').value;
+      const editId = document.getElementById('editSubjectId').value;
       const name = document.getElementById('subjName').value.trim();
       const category = document.getElementById('subjCategory').value;
       const block = document.getElementById('subjBlock').value;
       const weeks = parseInt(document.getElementById('subjDuration').value);
-      const hoursWeek = parseFloat(document.getElementById('subjHoursWeek').value) || 0;
-      const totalHours = parseFloat(document.getElementById('subjTotalHours').value) || (hoursWeek * weeks);
+      const hoursWeek = Math.round((parseFloat(document.getElementById('subjHoursWeek').value) || 0) * 100) / 100;
+      const totalHours = Math.round((parseFloat(document.getElementById('subjTotalHours').value) || (hoursWeek * weeks)) * 100) / 100;
       const content = document.getElementById('subjContent').value.trim();
 
       const selectedCompetences = Array.from(document.querySelectorAll('input[name="subjCompetence"]:checked')).map(cb => cb.value);
 
-      const newSubject = {
-        id: Date.now(),
-        name,
-        category,
-        block,
-        hoursWeek,
-        weeks,
-        totalHours,
-        content,
-        competences: selectedCompetences
-      };
+      if (editId) {
+        const index = curriculumData[currentYear].subjects.findIndex(s => String(s.id) === String(editId));
+        if (index !== -1) {
+          curriculumData[currentYear].subjects[index] = {
+            ...curriculumData[currentYear].subjects[index],
+            name,
+            category,
+            block,
+            hoursWeek,
+            weeks,
+            totalHours,
+            content,
+            competences: selectedCompetences
+          };
+        }
+        cancelEditSubject();
+      } else {
+        const newSubject = {
+          id: Date.now(),
+          name,
+          category,
+          block,
+          hoursWeek,
+          weeks,
+          totalHours,
+          content,
+          competences: selectedCompetences
+        };
+        curriculumData[currentYear].subjects.push(newSubject);
+        resetSubjectFormFields();
+      }
 
-      curriculumData[currentYear].subjects.push(newSubject);
       saveData();
+      renderDashboard();
+    }
 
+    function startEditSubject(subject) {
+      if (isCurriculumLocked) {
+        alert('Ontgrendel het curriculum eerst om vakken te bewerken.');
+        return;
+      }
+
+      document.getElementById('editSubjectId').value = subject.id;
+      document.getElementById('subjName').value = subject.name;
+      document.getElementById('subjCategory').value = subject.category;
+
+      const blockSelect = document.getElementById('subjBlock');
+      if (!Array.from(blockSelect.options).some(opt => opt.value === subject.block)) {
+        const opt = document.createElement('option');
+        opt.value = subject.block;
+        opt.textContent = subject.block;
+        blockSelect.appendChild(opt);
+      }
+      blockSelect.value = subject.block;
+      
+      const durationSelect = document.getElementById('subjDuration');
+      if (!Array.from(durationSelect.options).some(opt => opt.value === String(subject.weeks))) {
+        const opt = document.createElement('option');
+        opt.value = subject.weeks;
+        opt.textContent = `${subject.weeks} weken`;
+        durationSelect.appendChild(opt);
+      }
+      durationSelect.value = String(subject.weeks);
+
+      document.getElementById('subjHoursWeek').value = subject.hoursWeek;
+      document.getElementById('subjTotalHours').value = subject.totalHours;
+      document.getElementById('subjContent').value = subject.content || '';
+
+      const comps = subject.competences || [];
+      document.querySelectorAll('input[name="subjCompetence"]').forEach(cb => {
+        cb.checked = comps.includes(cb.value);
+      });
+
+      const card = document.getElementById('subjectFormCard');
+      card.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50/20');
+      document.getElementById('formHeading').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-600"></i> Vak Bewerken';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      
+      const submitBtn = document.getElementById('submitSubjectBtn');
+      submitBtn.textContent = 'Wijzigingen Opslaan';
+      submitBtn.className = 'w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable';
+
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelEditSubject() {
+      document.getElementById('editSubjectId').value = '';
+      resetSubjectFormFields();
+
+      const card = document.getElementById('subjectFormCard');
+      card.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50/20');
+      document.getElementById('formHeading').innerHTML = '<i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+
+      const submitBtn = document.getElementById('submitSubjectBtn');
+      submitBtn.textContent = 'Toevoegen aan Curriculum';
+      submitBtn.className = 'w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable';
+    }
+
+    function resetSubjectFormFields() {
       document.getElementById('subjName').value = '';
+      document.getElementById('subjCategory').value = 'Generiek';
+      document.getElementById('subjBlock').value = 'Heel Jaar';
+      document.getElementById('subjDuration').value = '32';
+      document.getElementById('subjHoursWeek').value = '2';
+      document.getElementById('subjTotalHours').value = '64';
       document.getElementById('subjContent').value = '';
       document.querySelectorAll('input[name="subjCompetence"]').forEach(cb => cb.checked = false);
+    }
 
+    // -------------------------------------------------------------
+    // ALLE VAKKEN VERWIJDEREN MET TUSSENSTAP 'GOEDKEUREN'
+    // -------------------------------------------------------------
+    function openClearAllModal() {
+      if (isCurriculumLocked) {
+        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
+        return;
+      }
+      const currentYear = document.getElementById('yearSelect').value;
+      const subjects = (curriculumData[currentYear] && curriculumData[currentYear].subjects) || [];
+      if (subjects.length === 0) {
+        alert('Er staan momenteel geen vakken in dit leerjaar om te wissen.');
+        return;
+      }
+      document.getElementById('clearAllYearLabel').textContent = `${currentYear} (${subjects.length} vakken)`;
+      document.getElementById('clearAllConfirmInput').value = '';
+      document.getElementById('confirmClearAllBtn').disabled = true;
+      document.getElementById('clearAllModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('clearAllConfirmInput').focus(), 50);
+    }
+
+    function closeClearAllModal() {
+      document.getElementById('clearAllModal').classList.add('hidden');
+      document.getElementById('clearAllConfirmInput').value = '';
+    }
+
+    function validateClearAllInput() {
+      const val = document.getElementById('clearAllConfirmInput').value.trim();
+      document.getElementById('confirmClearAllBtn').disabled = (val !== 'GOEDKEUREN');
+    }
+
+    function executeClearAllSubjects() {
+      if (isCurriculumLocked) return;
+      const val = document.getElementById('clearAllConfirmInput').value.trim();
+      if (val !== 'GOEDKEUREN') return;
+
+      const currentYear = document.getElementById('yearSelect').value;
+      cancelEditSubject();
+      curriculumData[currentYear].subjects = [];
+      saveData();
+      closeClearAllModal();
+      renderDashboard();
+    }
+
+    // -------------------------------------------------------------
+    // DRAG & DROP VOOR BLOKJES IN PERIODEKOLOMMEN
+    // -------------------------------------------------------------
+    function handleBlockDragStart(event, subjectId, fromPeriod) {
+      if (isCurriculumLocked) {
+        event.preventDefault();
+        return;
+      }
+      draggedSubjectId = subjectId;
+      draggedFromPeriod = fromPeriod;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(subjectId));
+      event.currentTarget.classList.add('dragging');
+    }
+
+    function handleBlockDragEnd(event) {
+      event.currentTarget.classList.remove('dragging');
+      document.querySelectorAll('.period-dropzone').forEach(z => z.classList.remove('drag-over'));
+      document.querySelectorAll('.draggable-block').forEach(b => b.classList.remove('drag-target-top'));
+      draggedSubjectId = null;
+      draggedFromPeriod = null;
+    }
+
+    function handlePeriodDragOver(event) {
+      if (isCurriculumLocked || draggedSubjectId === null) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      event.currentTarget.classList.add('drag-over');
+    }
+
+    function handlePeriodDragLeave(event) {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        event.currentTarget.classList.remove('drag-over');
+      }
+    }
+
+    function handleBlockItemDragOver(event) {
+      if (isCurriculumLocked || draggedSubjectId === null) return;
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-target-top');
+    }
+
+    function handleBlockItemDragLeave(event) {
+      event.currentTarget.classList.remove('drag-target-top');
+    }
+
+    function handlePeriodDrop(event, targetPeriod, targetSubjectId = null) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      document.querySelectorAll('.period-dropzone').forEach(z => z.classList.remove('drag-over'));
+      document.querySelectorAll('.draggable-block').forEach(b => b.classList.remove('drag-target-top'));
+
+      if (isCurriculumLocked || draggedSubjectId === null) return;
+
+      const currentYear = document.getElementById('yearSelect').value;
+      const subjects = curriculumData[currentYear].subjects;
+      const fromIndex = subjects.findIndex(s => String(s.id) === String(draggedSubjectId));
+      if (fromIndex === -1) return;
+
+      const movedSubject = subjects[fromIndex];
+
+      if (draggedFromPeriod !== targetPeriod) {
+        movedSubject.block = shiftBlockToPeriod(movedSubject.block, draggedFromPeriod, targetPeriod);
+      }
+
+      if (targetSubjectId !== null && String(targetSubjectId) !== String(draggedSubjectId)) {
+        subjects.splice(fromIndex, 1);
+        const toIndex = subjects.findIndex(s => String(s.id) === String(targetSubjectId));
+        if (toIndex !== -1) {
+          subjects.splice(toIndex, 0, movedSubject);
+        } else {
+          subjects.push(movedSubject);
+        }
+      }
+
+      draggedSubjectId = null;
+      draggedFromPeriod = null;
+      saveData();
       renderDashboard();
     }
 
@@ -1317,19 +1951,19 @@
 
       stackedBOT.innerHTML = ''; stackedBPV.innerHTML = ''; stackedFlex.innerHTML = '';
 
-      const b1Canvas = document.getElementById('block1Canvas');
-      const b2Canvas = document.getElementById('block2Canvas');
-      const b3Canvas = document.getElementById('block3Canvas');
-      const b4Canvas = document.getElementById('block4Canvas');
-      const multiCanvas = document.getElementById('multiBlockCanvas');
-
-      b1Canvas.innerHTML = ''; b2Canvas.innerHTML = ''; b3Canvas.innerHTML = ''; b4Canvas.innerHTML = ''; multiCanvas.innerHTML = '';
+      const periodCanvases = {
+        1: document.getElementById('block1Canvas'),
+        2: document.getElementById('block2Canvas'),
+        3: document.getElementById('block3Canvas'),
+        4: document.getElementById('block4Canvas')
+      };
+      Object.values(periodCanvases).forEach(c => c.innerHTML = '');
 
       const pdfList = document.getElementById('pdfContentList');
       pdfList.innerHTML = '';
 
       let totalBOT = 0, totalBPV = 0, totalFlex = 0;
-      let b1BOTSum = 0, b2BOTSum = 0, b3BOTSum = 0, b4BOTSum = 0;
+      const periodBOTSums = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
       data.subjects.forEach(subject => {
         const isBPV = subject.category === 'BPV';
@@ -1339,19 +1973,6 @@
         if (isBPV) totalBPV += subject.totalHours;
         else if (isFlex) totalFlex += subject.totalHours;
         else totalBOT += subject.totalHours;
-
-        if (isBOT) {
-          if (subject.block === 'Blok 1') b1BOTSum += subject.totalHours;
-          else if (subject.block === 'Blok 2') b2BOTSum += subject.totalHours;
-          else if (subject.block === 'Blok 3') b3BOTSum += subject.totalHours;
-          else if (subject.block === 'Blok 4') b4BOTSum += subject.totalHours;
-          else if (subject.block === 'Halfjaar 1') { b1BOTSum += subject.totalHours / 2; b2BOTSum += subject.totalHours / 2; }
-          else if (subject.block === 'Halfjaar 2') { b3BOTSum += subject.totalHours / 2; b4BOTSum += subject.totalHours / 2; }
-          else if (subject.block === 'Heel Jaar') { 
-            const q = subject.totalHours / 4; 
-            b1BOTSum += q; b2BOTSum += q; b3BOTSum += q; b4BOTSum += q; 
-          }
-        }
 
         let bgClass = 'bg-slate-500 text-white';
         switch(subject.category) {
@@ -1363,6 +1984,7 @@
           case 'Flexibel': bgClass = 'bg-amber-500 text-white'; break;
         }
 
+        // Gestapelde balk
         let normTarget = isBPV ? data.norms.bpv : (isFlex ? data.norms.flex : data.norms.bot);
         const percOfNorm = normTarget > 0 ? (subject.totalHours / normTarget) * 100 : 0;
         
@@ -1372,30 +1994,53 @@
         stackedItem.onclick = () => openModal(subject);
         stackedItem.innerHTML = `
           <span class="truncate font-semibold">${subject.name} (${subject.block})</span>
-          <span class="font-mono text-[10px] bg-black/20 px-1 py-0.5 rounded whitespace-nowrap ml-1">${subject.totalHours}u</span>
+          <span class="font-mono text-[10px] bg-black/20 px-1 py-0.5 rounded whitespace-nowrap ml-1">${formatHours(subject.totalHours)}u</span>
         `;
 
         if (isBPV) stackedBPV.appendChild(stackedItem);
         else if (isFlex) stackedFlex.appendChild(stackedItem);
         else stackedBOT.appendChild(stackedItem);
 
-        const blockBadge = document.createElement('div');
-        blockBadge.className = `${bgClass} p-2 rounded border shadow-xs text-xs cursor-pointer hover:opacity-90 flex justify-between items-center`;
-        blockBadge.onclick = () => openModal(subject);
-        blockBadge.innerHTML = `
-          <div class="truncate">
-            <div class="font-bold truncate">${subject.name}</div>
-            <div class="text-[10px] opacity-90">${subject.category}</div>
-          </div>
-          <div class="font-mono text-xs font-bold pl-1 whitespace-nowrap">${subject.totalHours}u</div>
-        `;
+        // Plaats vak in ELKE bijbehorende periodekolom (1 t/m 4) met Drag & Drop ondersteuning
+        const periods = getPeriodsForBlock(subject.block);
+        const hoursPerPeriod = subject.totalHours / periods.length;
 
-        if (subject.block === 'Blok 1') b1Canvas.appendChild(blockBadge);
-        else if (subject.block === 'Blok 2') b2Canvas.appendChild(blockBadge);
-        else if (subject.block === 'Blok 3') b3Canvas.appendChild(blockBadge);
-        else if (subject.block === 'Blok 4') b4Canvas.appendChild(blockBadge);
-        else multiCanvas.appendChild(blockBadge);
+        periods.forEach(pNum => {
+          if (isBOT) {
+            periodBOTSums[pNum] += hoursPerPeriod;
+          }
 
+          const blockBadge = document.createElement('div');
+          const dragCursor = isCurriculumLocked ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing';
+          blockBadge.className = `draggable-block ${bgClass} p-2 rounded border shadow-xs text-xs ${dragCursor} hover:opacity-90 flex justify-between items-center gap-1.5 select-none transition`;
+          blockBadge.draggable = !isCurriculumLocked;
+
+          if (!isCurriculumLocked) {
+            blockBadge.ondragstart = (e) => handleBlockDragStart(e, subject.id, pNum);
+            blockBadge.ondragend = (e) => handleBlockDragEnd(e);
+            blockBadge.ondragover = (e) => handleBlockItemDragOver(e);
+            blockBadge.ondragleave = (e) => handleBlockItemDragLeave(e);
+            blockBadge.ondrop = (e) => handlePeriodDrop(e, pNum, subject.id);
+          }
+
+          blockBadge.onclick = () => openModal(subject);
+          blockBadge.innerHTML = `
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${!isCurriculumLocked ? '<i class="fa-solid fa-grip-vertical opacity-60 text-[10px] no-print shrink-0"></i>' : ''}
+              <div class="truncate">
+                <div class="font-bold truncate">${subject.name}</div>
+                <div class="text-[10px] opacity-90 truncate">${subject.category} • ${formatHours(subject.hoursWeek)}u/wk</div>
+              </div>
+            </div>
+            <div class="text-right font-mono pl-1 whitespace-nowrap shrink-0">
+              <div class="text-xs font-bold">${formatHours(hoursPerPeriod)}u</div>
+              ${periods.length > 1 ? `<div class="text-[9px] opacity-80">tot. ${formatHours(subject.totalHours)}u</div>` : ''}
+            </div>
+          `;
+          periodCanvases[pNum].appendChild(blockBadge);
+        });
+
+        // Documentatie kaartje (Pagina 2)
         let compBadges = '';
         if (subject.competences && subject.competences.length > 0) {
           compBadges = subject.competences.map(cid => {
@@ -1405,11 +2050,12 @@
         }
 
         const contentCard = document.createElement('div');
-        contentCard.className = 'pdf-avoid-break bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs space-y-1.5';
+        contentCard.className = 'pdf-avoid-break bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs space-y-1.5 cursor-pointer hover:border-indigo-300 transition';
+        contentCard.onclick = () => openModal(subject);
         contentCard.innerHTML = `
           <div class="flex justify-between font-bold text-slate-800 border-b pb-1">
             <span>${subject.name} <span class="font-normal text-slate-500">(${subject.category})</span></span>
-            <span class="font-mono text-indigo-700">${subject.totalHours} Uur • ${subject.block}</span>
+            <span class="font-mono text-indigo-700">${formatHours(subject.totalHours)} Uur (${formatHours(subject.hoursWeek)}u/wk) • ${subject.block}</span>
           </div>
           <p class="text-slate-700 italic whitespace-pre-wrap text-[11px]">${subject.content || 'Geen inhoudsomschrijving.'}</p>
           ${compBadges ? `<div class="pt-1 flex flex-wrap gap-1 border-t mt-1">${compBadges}</div>` : ''}
@@ -1417,33 +2063,37 @@
         pdfList.appendChild(contentCard);
       });
 
-      document.getElementById('botHeaderStatus').textContent = `${Math.round(totalBOT)} / ${data.norms.bot}u`;
-      document.getElementById('bpvHeaderStatus').textContent = `${Math.round(totalBPV)} / ${data.norms.bpv}u`;
-      document.getElementById('flexHeaderStatus').textContent = `${Math.round(totalFlex)} / ${data.norms.flex}u`;
+      document.getElementById('botHeaderStatus').textContent = `${formatHours(totalBOT)} / ${data.norms.bot}u`;
+      document.getElementById('bpvHeaderStatus').textContent = `${formatHours(totalBPV)} / ${data.norms.bpv}u`;
+      document.getElementById('flexHeaderStatus').textContent = `${formatHours(totalFlex)} / ${data.norms.flex}u`;
 
       updateFooterStatus('botFooterText', totalBOT, data.norms.bot);
       updateFooterStatus('bpvFooterText', totalBPV, data.norms.bpv);
       updateFooterStatus('flexFooterText', totalFlex, data.norms.flex);
 
-      document.getElementById('b1BOT').textContent = `${Math.round(b1BOTSum)}u BOT`;
-      document.getElementById('b2BOT').textContent = `${Math.round(b2BOTSum)}u BOT`;
-      document.getElementById('b3BOT').textContent = `${Math.round(b3BOTSum)}u BOT`;
-      document.getElementById('b4BOT').textContent = `${Math.round(b4BOTSum)}u BOT`;
+      document.getElementById('b1BOT').textContent = `${formatHours(periodBOTSums[1])}u BOT`;
+      document.getElementById('b2BOT').textContent = `${formatHours(periodBOTSums[2])}u BOT`;
+      document.getElementById('b3BOT').textContent = `${formatHours(periodBOTSums[3])}u BOT`;
+      document.getElementById('b4BOT').textContent = `${formatHours(periodBOTSums[4])}u BOT`;
 
       document.getElementById('pdfHeaderMeta').innerHTML = `
-        <div>Crebo: <strong>${data.crebo || '27183'}</strong> • Totaal: <strong>${Math.round(totalBOT + totalBPV + totalFlex)}u</strong></div>
+        <div>Crebo: <strong>${data.crebo || '27183'}</strong> • Totaal: <strong>${formatHours(totalBOT + totalBPV + totalFlex)}u</strong></div>
       `;
     }
 
-    // WEERGAVE 2: VOLLEDIG CURRICULUM CREBO
+    // WEERGAVE 2: VOLLEDIG CURRICULUM CREBO (alfabetisch gesorteerd)
     function renderCompareView() {
       const container = document.getElementById('compareColumnsContainer');
       container.innerHTML = '';
       let progBOTSum = 0, progBPVSum = 0, progFlexSum = 0;
 
-      document.getElementById('compareSelectedYearsCountText').textContent = `Selectie: ${selectedCompareYears.length} leerjaar/leerjaren gekozen`;
+      const sortedSelectedYears = [...selectedCompareYears].sort((a, b) =>
+        a.localeCompare(b, 'nl', { sensitivity: 'base', numeric: true })
+      );
 
-      selectedCompareYears.forEach(year => {
+      document.getElementById('compareSelectedYearsCountText').textContent = `Selectie: ${sortedSelectedYears.length} leerjaar/leerjaren gekozen`;
+
+      sortedSelectedYears.forEach(year => {
         const data = curriculumData[year];
         if (!data) return;
 
@@ -1470,7 +2120,7 @@
               <div class="${catColor} p-2 rounded shadow-xs border text-xs space-y-1">
                 <div class="flex justify-between items-start">
                   <span class="font-bold text-slate-800 leading-tight">${subj.name}</span>
-                  <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap ml-1">${subj.totalHours}u</span>
+                  <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap ml-1">${formatHours(subj.totalHours)}u</span>
                 </div>
                 <div class="flex justify-between items-center text-[10px] text-slate-500">
                   <span>${subj.category}</span>
@@ -1488,18 +2138,18 @@
         yearCard.innerHTML = `
           <div class="border-b pb-2 flex justify-between items-center">
             <div>
-              <h4 class="font-bold text-sm text-slate-900 capitalize">${year}</h4>
+              <h4 class="font-bold text-sm text-slate-900">${year}</h4>
               <span class="text-[10px] bg-indigo-100 text-indigo-900 px-1.5 py-0.5 rounded font-mono font-semibold">Crebo ${data.crebo || '27183'}</span>
             </div>
             <div class="text-right text-[11px] font-mono font-bold text-indigo-900">
-              ${Math.round(yearBOT + yearBPV + yearFlex)}u Totaal
+              ${formatHours(yearBOT + yearBPV + yearFlex)}u Totaal
             </div>
           </div>
 
           <div class="grid grid-cols-3 gap-1 text-[10px] font-mono bg-indigo-50/50 p-2 rounded border border-indigo-100 text-center">
-            <div><span class="block text-slate-400">BOT</span><span class="font-bold text-indigo-900">${Math.round(yearBOT)}/${data.norms.bot}u</span></div>
-            <div><span class="block text-slate-400">BPV</span><span class="font-bold text-emerald-800">${Math.round(yearBPV)}/${data.norms.bpv}u</span></div>
-            <div><span class="block text-slate-400">FLEX</span><span class="font-bold text-amber-800">${Math.round(yearFlex)}/${data.norms.flex}u</span></div>
+            <div><span class="block text-slate-400">BOT</span><span class="font-bold text-indigo-900">${formatHours(yearBOT)}/${data.norms.bot}u</span></div>
+            <div><span class="block text-slate-400">BPV</span><span class="font-bold text-emerald-800">${formatHours(yearBPV)}/${data.norms.bpv}u</span></div>
+            <div><span class="block text-slate-400">FLEX</span><span class="font-bold text-amber-800">${formatHours(yearFlex)}/${data.norms.flex}u</span></div>
           </div>
 
           <div class="space-y-2 pt-1">
@@ -1515,10 +2165,10 @@
         container.appendChild(yearCard);
       });
 
-      document.getElementById('totalProgBOT').textContent = `${Math.round(progBOTSum)} u`;
-      document.getElementById('totalProgBPV').textContent = `${Math.round(progBPVSum)} u`;
-      document.getElementById('totalProgFlex').textContent = `${Math.round(progFlexSum)} u`;
-      document.getElementById('totalProgAll').textContent = `${Math.round(progBOTSum + progBPVSum + progFlexSum)} u`;
+      document.getElementById('totalProgBOT').textContent = `${formatHours(progBOTSum)} u`;
+      document.getElementById('totalProgBPV').textContent = `${formatHours(progBPVSum)} u`;
+      document.getElementById('totalProgFlex').textContent = `${formatHours(progFlexSum)} u`;
+      document.getElementById('totalProgAll').textContent = `${formatHours(progBOTSum + progBPVSum + progFlexSum)} u`;
     }
 
     // WEERGAVE 3: DEKKINGSMATRIX
@@ -1562,7 +2212,7 @@
       filteredEisen.forEach(e => {
         let coveredBySubjects = [];
 
-        Object.keys(curriculumData).forEach(year => {
+        getSortedYears().forEach(year => {
           curriculumData[year].subjects.forEach(subj => {
             if (subj.competences && subj.competences.includes(e.id)) {
               coveredBySubjects.push({ year, subjName: subj.name, subjId: subj.id });
@@ -1623,13 +2273,13 @@
       `;
 
       let hasSubjects = false;
-      Object.keys(curriculumData).forEach(year => {
+      getSortedYears().forEach(year => {
         curriculumData[year].subjects.forEach(subj => {
           hasSubjects = true;
           const isChecked = subj.competences && subj.competences.includes(competenceId);
           html += `
             <label class="flex items-center gap-2 p-1.5 bg-white rounded border cursor-pointer hover:bg-slate-100">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompetenceForSubject('${year}', ${subj.id}, '${competenceId}')" class="rounded text-indigo-600 focus:ring-indigo-500">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompetenceForSubject('${year.replace(/'/g, "\\'")}', ${subj.id}, '${competenceId}')" class="rounded text-indigo-600 focus:ring-indigo-500">
               <div>
                 <span class="font-bold text-slate-800">${subj.name}</span>
                 <span class="text-[10px] text-slate-500"> (${year} • ${subj.block})</span>
@@ -1667,17 +2317,17 @@
     function closeLinkModal() { document.getElementById('linkCompetenceModal').classList.add('hidden'); }
 
     function updateFooterStatus(elementId, current, norm) {
-      const diff = norm - current;
+      const diff = Math.round((norm - current) * 100) / 100;
       const elem = document.getElementById(elementId);
       if (diff === 0) {
         elem.className = 'mt-3 pt-2 border-t text-xs font-bold text-emerald-600';
         elem.textContent = '✓ Perfect gevuld (100%)';
       } else if (diff > 0) {
         elem.className = 'mt-3 pt-2 border-t text-xs font-medium text-amber-600';
-        elem.textContent = `Nog ${Math.round(diff)} uur in te vullen`;
+        elem.textContent = `Nog ${formatHours(diff)} uur in te vullen`;
       } else {
         elem.className = 'mt-3 pt-2 border-t text-xs font-bold text-rose-600';
-        elem.textContent = `⚠ Overschrijding van ${Math.abs(Math.round(diff))} uur`;
+        elem.textContent = `⚠ Overschrijding van ${formatHours(Math.abs(diff))} uur`;
       }
     }
 
@@ -1685,6 +2335,7 @@
       const modal = document.getElementById('detailsModal');
       const body = document.getElementById('modalBody');
       const title = document.getElementById('modalTitle');
+      const editBtn = document.getElementById('modalEditBtn');
       const deleteBtn = document.getElementById('modalDeleteBtn');
 
       title.textContent = subject.name;
@@ -1701,8 +2352,8 @@
         <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border text-xs">
           <div><strong>Categorie:</strong> ${subject.category}</div>
           <div><strong>Periode:</strong> ${subject.block}</div>
-          <div><strong>Uren/week:</strong> ${subject.hoursWeek} u</div>
-          <div><strong>Totaal:</strong> ${subject.totalHours} u</div>
+          <div><strong>Uren/week:</strong> ${formatHours(subject.hoursWeek)} u</div>
+          <div><strong>Totaal:</strong> ${formatHours(subject.totalHours)} u</div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Inhoud & Omschrijving:</label>
@@ -1711,8 +2362,10 @@
         ${compList ? `<div><label class="block text-xs font-semibold text-slate-600 mb-1">Gekoppelde Eisen:</label><ul class="bg-indigo-50/50 p-2.5 rounded border border-indigo-100 space-y-1">${compList}</ul></div>` : ''}
       `;
 
+      editBtn.onclick = () => { closeModal(); startEditSubject(subject); };
       deleteBtn.onclick = () => { deleteSubject(subject.id); closeModal(); };
       modal.classList.remove('hidden');
+      applyLockState();
     }
 
     function closeModal() { document.getElementById('detailsModal').classList.add('hidden'); }
@@ -1725,9 +2378,38 @@
     function deleteSubject(subjectId) {
       if (isCurriculumLocked) { alert('Het curriculum is geborgd.'); return; }
       const currentYear = document.getElementById('yearSelect').value;
+      if (String(document.getElementById('editSubjectId').value) === String(subjectId)) {
+        cancelEditSubject();
+      }
       curriculumData[currentYear].subjects = curriculumData[currentYear].subjects.filter(s => s.id !== subjectId);
       saveData();
       renderDashboard();
+    }
+
+    function downloadExcelTemplate() {
+      const sampleRows = [
+        {
+          'Vaknaam': 'Trainingsleer',
+          'Categorie': 'Beroepsspecifiek',
+          'Blok': 'Heel Jaar',
+          'Duur': 32,
+          'Totaal Uren': 24,
+          'Uren per week': 0.75,
+          'Inhoud': 'Anatomie, fysiologie en trainingsprincipes'
+        },
+        {
+          'Vaknaam': 'BPV Stage',
+          'Categorie': 'BPV',
+          'Blok': 'Heel Jaar',
+          'Duur': 40,
+          'Totaal Uren': 250,
+          'Uren per week': 6.25,
+          'Inhoud': 'Praktijkstage bij sportvereniging of beweegaanbieder'
+        }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sampleRows), "Sjabloon");
+      XLSX.writeFile(wb, "Sjabloon_Curriculum_Import.xlsx");
     }
 
     function importExcel(event) {
@@ -1748,19 +2430,19 @@
           jsonData.forEach(row => {
             const name = row['Vaknaam'] || row['Naam'] || 'Onbekend Vak';
             let category = row['Categorie'] || 'Generiek';
-            const block = row['Blok'] || 'Heel Jaar';
-            let weeks = parseInt(row['Duur'] || row['Weken']) || (category === 'BPV' ? 40 : 32);
-            let totalHours = parseFloat(row['Totaal Uren']) || 64;
-            let hoursWeek = parseFloat(row['Uren per week']) || (totalHours / weeks);
+            const block = row['Blok'] || row['Blok / Periode'] || 'Heel Jaar';
+            let weeks = parseInt(row['Duur'] || row['Weken'] || row['Aantal Weken']) || (category === 'BPV' ? 40 : 32);
+            let totalHours = parseFloat(row['Totaal Uren'] || row['Totaal Aantal Uur']) || 64;
+            let hoursWeek = parseFloat(row['Uren per week'] || row['Klokuren Per Week']) || (totalHours / weeks);
 
             curriculumData[currentYear].subjects.push({
               id: Date.now() + Math.random(),
               name: String(name),
               category: String(category),
               block: String(block),
-              hoursWeek: Math.round(hoursWeek * 10) / 10,
+              hoursWeek: Math.round(hoursWeek * 100) / 100,
               weeks: weeks,
-              totalHours: Math.round(totalHours * 10) / 10,
+              totalHours: Math.round(totalHours * 100) / 100,
               content: String(row['Inhoud'] || ''),
               competences: []
             });
@@ -1854,7 +2536,6 @@
       event.target.value = '';
     }
 
-    // Start de applicatie en maak verbinding met Firebase
     window.onload = initApp;
   </script>
 </body>
