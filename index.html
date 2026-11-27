@@ -97,7 +97,7 @@
         <i class="fa-solid fa-cubes text-3xl text-indigo-300"></i>
         <div>
           <h1 class="text-2xl font-bold tracking-tight">Curriculum Bouwer MBO</h1>
-          <p class="text-xs text-indigo-200">Kwalificatiedossier Sport & Bewegen (Crebo 25414 - 27186)</p>
+          <p class="text-xs text-indigo-200">Kwalificatiedossier Sport & Bewegen (Crebo 23366 - 27186)</p>
         </div>
       </div>
       
@@ -191,6 +191,7 @@
               <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Gekoppelde Crebo / Kwalificatie</label>
               <select id="creboSelect" onchange="updateCreboForYear()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium focus:ring-2 focus:ring-indigo-500 lock-disable">
                 <option value="25414">25414 - Medewerker sport en recreatie (Niv 2)</option>
+                <option value="23366">23366 - Sport- en bewegingsleider (Basis K1 & K2)</option>
                 <option value="27182">27182 - Sport- en bewegingsleider (Niv 3)</option>
                 <option value="27183">27183 - Buurtsportcoach (Niv 4)</option>
                 <option value="27184">27184 - Leefstijlcoach (Niv 4)</option>
@@ -393,7 +394,7 @@
                         <span class="font-bold text-sm text-amber-950">Flexibele Uren</span>
                         <span id="flexHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">0 / 0u</span>
                       </div>
-                      <p class="text-[11px] text-slate-500 mb-3">Keuzedelen & Vrije invulling</p>
+                      <p class="text-[11px] text-slate-500 mb-3">Invulling flexibele uren</p>
                       <div id="stackedFlexBar" class="w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300"></div>
                     </div>
                     <div id="flexFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
@@ -559,6 +560,7 @@
           <select id="matrixCreboFilter" onchange="renderMatrixView()" class="border border-slate-300 rounded p-1.5 bg-white font-medium">
             <option value="all">Alle Relevante Crebo's / Kerntaken</option>
             <option value="25414">25414 - Medewerker sport en recreatie (Niv 2 - Geen matrix)</option>
+            <option value="23366">23366 - Sport- en bewegingsleider (Alleen B1-K1 & B1-K2)</option>
             <option value="27182">27182 - Sport- en bewegingsleider (Niv 3 - Alleen B1-K1 & B1-K2)</option>
             <option value="27183">27183 - Buurtsportcoach (Niv 4 - Basis + P2-K1 + K2)</option>
             <option value="27184">27184 - Leefstijlcoach (Niv 4 - Basis + P3-K1 + K2)</option>
@@ -747,11 +749,12 @@
     const db = firebase.firestore();
 
     // COMPLETE DATASET VAN VAKKENNIS EN VAARDIGHEDEN
-    const ALL_CREBOS_N34 = ['27182','27183','27184','27185','27186'];
+    const ALL_CREBOS_N34 = ['23366','27182','27183','27184','27185','27186'];
     const NIV4_CREBOS = ['27183','27184','27185','27186'];
 
     const CREBO_LABELS = {
       '25414': 'Medewerker sport en recreatie (Niv 2)',
+      '23366': 'Sport- en bewegingsleider (Basis K1 & K2)',
       '27182': 'Sport- en bewegingsleider (Niv 3)',
       '27183': 'Buurtsportcoach (Niv 4)',
       '27184': 'Leefstijlcoach (Niv 4)',
@@ -760,7 +763,7 @@
     };
 
     const KWALIFICATIEDOSSIER_EISEN = [
-      // KERNTAAK B1-K1: Biedt een les of training aan (Niveau 3 & 4)
+      // KERNTAAK B1-K1: Biedt een les of training aan (Crebo 23366, Niveau 3 & 4)
       { id: 'B1K1_V_ALG_1', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van relevante wet- en regelgeving', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_V_ALG_2', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van vaktermen in een moderne vreemde taal passend bij het werkveld', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_V_ALG_3', kerntaak: 'B1-K1', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van digitale hulpmiddelen, zoals trainingsapps of draagbare technologie', crebos: ALL_CREBOS_N34 },
@@ -818,7 +821,7 @@
       { id: 'B1K1_S_OC_6', kerntaak: 'B1-K1', type: 'Vaardigheid', cat: 'Organiseren en communiceren', tekst: 'kan feedbackvaardigheden toepassen', crebos: ALL_CREBOS_N34 },
       { id: 'B1K1_S_OC_7', kerntaak: 'B1-K1', type: 'Vaardigheid', cat: 'Organiseren en communiceren', tekst: 'kan plannen en organiseren', crebos: ALL_CREBOS_N34 },
 
-      // KERNTAAK B1-K2: Organiseert een kleinschalig toernooi of evenement
+      // KERNTAAK B1-K2: Organiseert een kleinschalig toernooi of evenement (Crebo 23366, Niveau 3 & 4)
       { id: 'B1K2_S_ALG_1', kerntaak: 'B1-K2', type: 'Vaardigheid', cat: 'Algemeen', tekst: 'kan digitale vaardigheden toepassen bij de werkzaamheden', crebos: ALL_CREBOS_N34 },
       { id: 'B1K2_V_ALG_1', kerntaak: 'B1-K2', type: 'Vakkennis', cat: 'Algemeen', tekst: 'heeft kennis van relevante procedures en voorschriften van de organisatie', crebos: ALL_CREBOS_N34 },
       { id: 'B1K2_S_ALG_2', kerntaak: 'B1-K2', type: 'Vaardigheid', cat: 'Algemeen', tekst: 'kan protocollen en richtlijnen toepassen met betrekking tot: gezondheid, hygiëne, veiligheid, calamiteiten, duurzaamheid, kwaliteitszorg, ergonomisch werken, kostenbewust werken', crebos: ALL_CREBOS_N34 },
@@ -2307,7 +2310,7 @@
       let filteredEisen = KWALIFICATIEDOSSIER_EISEN.filter(e => {
         if (filterCrebo === 'all') {
           return true;
-        } else if (filterCrebo === '27182') {
+        } else if (filterCrebo === '27182' || filterCrebo === '23366') {
           return e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2';
         } else if (NIV4_CREBOS.includes(filterCrebo)) {
           if (e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2') return true;
@@ -2727,7 +2730,7 @@
       const matrixFilter = document.getElementById('matrixCreboFilter')?.value || 'all';
       const matrixEisen = KWALIFICATIEDOSSIER_EISEN.filter(e => {
         if (matrixFilter === 'all' || matrixFilter === '25414') return true;
-        if (matrixFilter === '27182') return e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2';
+        if (matrixFilter === '27182' || matrixFilter === '23366') return e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2';
         if (NIV4_CREBOS.includes(matrixFilter)) {
           if (e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2' || e.kerntaak === 'Projectmatig (K2)') return true;
           if (matrixFilter === '27183' && e.kerntaak === 'P2-K1') return true;
