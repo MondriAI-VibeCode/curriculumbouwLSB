@@ -47,12 +47,18 @@
       border-color: #6366f1 !important;
       box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.35);
     }
-    .draggable-block.dragging {
+    .draggable-block.dragging,
+    .draggable-stack-item.dragging {
       opacity: 0.45;
       transform: scale(0.98);
     }
-    .draggable-block.drag-target-top {
+    .draggable-block.drag-target-top,
+    .draggable-stack-item.drag-target-top {
       border-top: 3px solid #f59e0b !important;
+    }
+    .stack-dropzone.drag-over {
+      background-color: #e0e7ff !important;
+      border-color: #6366f1 !important;
     }
 
     /* Alleen-lezen modus voor collega's & management (?weergave=overzicht) */
@@ -69,529 +75,662 @@
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col font-sans">
 
-  <!-- Alleen-lezen Banner (zichtbaar bij ?weergave=overzicht) -->
-  <div id="readonlyBanner" class="hidden bg-indigo-950 text-white px-4 py-2.5 border-b border-indigo-700">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2">
-        <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full font-bold">
-          <i class="fa-solid fa-eye"></i> Alleen-lezen Overzicht (Management & Docenten)
-        </span>
-        <span class="text-indigo-200">Selecteer een leerjaar om het periodeoverzicht te bekijken of als 1-pagina PDF op te slaan.</span>
+  <!-- STARTSCHERM / INLOGSCHERM -->
+  <div id="loginScreen" class="fixed inset-0 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 space-y-6 border border-indigo-200/30">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 bg-indigo-100 text-indigo-800 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+          <i class="fa-solid fa-cubes text-3xl"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Curriculum Bouwer MBO</h1>
+        <p class="text-xs text-slate-500">School voor Lifestyle, Sport en Bewegen • Crebo 23366 – 27186</p>
       </div>
-      <div class="flex items-center gap-2">
-        <select id="readonlyYearSelect" onchange="syncReadonlyYear(this.value)" class="bg-indigo-900 border border-indigo-600 text-white rounded px-2.5 py-1 text-xs font-semibold"></select>
-        <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-file-pdf"></i> PDF Export (1 A4)
-        </button>
-        <button onclick="exitReadonlyMode()" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-200 px-2.5 py-1 rounded font-medium">
-          Naar bewerkmodus
-        </button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Header -->
-  <header class="bg-indigo-900 text-white shadow-md p-4 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <i class="fa-solid fa-cubes text-3xl text-indigo-300"></i>
+      <form onsubmit="handleStartLogin(event)" class="space-y-4">
         <div>
-          <h1 class="text-2xl font-bold tracking-tight">Curriculum Bouwer MBO</h1>
-          <p class="text-xs text-indigo-200">Kwalificatiedossier Sport & Bewegen (Crebo 23366 - 27186)</p>
+          <label for="startPasswordInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            Toegangswachtwoord
+          </label>
+          <div class="relative">
+            <input
+              type="password"
+              id="startPasswordInput"
+              required
+              autocomplete="current-password"
+              placeholder="Voer wachtwoord in..."
+              class="w-full border border-slate-300 rounded-xl p-3 pr-10 text-sm focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 focus:outline-none"
+            >
+            <button
+              type="button"
+              onclick="toggleStartPasswordVisibility()"
+              title="Wachtwoord tonen/verbergen"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <i id="startPassEyeIcon" class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+          <p id="startLoginError" class="hidden text-xs text-rose-600 font-semibold mt-1.5 flex items-center gap-1">
+            <i class="fa-solid fa-circle-exclamation"></i> <span>Onjuist wachtwoord. Probeer het opnieuw.</span>
+          </p>
         </div>
-      </div>
-      
-      <!-- Actieknoppen Header -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="copyShareableReadonlyLink()" class="bg-sky-700 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Kopieer een schone alleen-lezen link voor management en collega's">
-          <i class="fa-solid fa-share-nodes"></i> Deellink
-        </button>
-        <button onclick="toggleGlobalLock()" id="globalLockBtn" class="edit-only bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
-          <i id="globalLockIcon" class="fa-solid fa-lock"></i> <span id="globalLockText">Curriculum Ontgrendelen</span>
-        </button>
-        <!-- Wachtwoord knop permanent verborgen -->
-        <button onclick="changeFirebasePassword()" id="changePassBtn" class="hidden bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
-          <i class="fa-solid fa-key"></i> Wachtwoord
-        </button>
-        <button onclick="openImportModal()" class="edit-only bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm lock-disable">
-          <i class="fa-solid fa-file-import"></i> Excel Import
-        </button>
-        <button onclick="exportToExcel()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Exporteer werkmap met Urensamenvatting, Perioderooster en Dekkingsmatrix">
-          <i class="fa-solid fa-file-excel"></i> Excel Export
-        </button>
-        <button onclick="exportToPDF()" id="pdfExportBtn" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Exporteer het periodeoverzicht op 1 A4-pagina">
-          <i class="fa-solid fa-file-pdf"></i> PDF Export (1 A4)
-        </button>
-      </div>
-    </div>
-  </header>
 
-  <!-- Navigatiestrip & Tabs -->
-  <div id="navStrip" class="bg-indigo-950 text-white border-t border-indigo-800 px-4 py-2.5">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-semibold text-indigo-300 uppercase tracking-wider mr-1">Weergave:</span>
-        <button id="tabSingleBtn" onclick="switchViewMode('single')" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
-          <i class="fa-solid fa-calendar-day"></i> Enkel Leerjaar
+        <button
+          type="submit"
+          id="startLoginBtn"
+          disabled
+          class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white font-bold py-3 px-4 rounded-xl transition shadow-md flex items-center justify-center gap-2 text-sm"
+        >
+          <i class="fa-solid fa-spinner fa-spin" id="startLoginSpinner"></i>
+          <span id="startLoginBtnText">Verbinding maken met Firebase...</span>
         </button>
-        <button id="tabCompareBtn" onclick="switchViewMode('compare')" class="bg-indigo-900/60 hover:bg-indigo-800 text-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
-          <i class="fa-solid fa-border-all"></i> Volledig Curriculum Crebo
-        </button>
-        <button id="tabMatrixBtn" onclick="switchViewMode('matrix')" class="bg-indigo-900/60 hover:bg-indigo-800 text-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
-          <i class="fa-solid fa-list-check"></i> Dekkingsmatrix
-        </button>
-      </div>
+      </form>
 
-      <div class="flex items-center gap-3 text-xs edit-only">
-        <button onclick="exportJSONBackup()" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-2.5 py-1 rounded transition flex items-center gap-1.5">
-          <i class="fa-solid fa-download"></i> Backup Opslaan
-        </button>
-        <label class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-2.5 py-1 rounded transition flex items-center gap-1.5 cursor-pointer lock-disable">
-          <i class="fa-solid fa-upload"></i> Backup Inladen
-          <input type="file" accept=".json" class="hidden" onchange="importJSONBackup(event)">
-        </label>
-        <div id="borgingStatusBadge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-shield-halved"></i> <span>Geborgde Status</span>
-        </div>
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="firebaseAuthSyncStatus" class="flex items-center gap-1.5">
+          <i class="fa-solid fa-cloud text-indigo-400"></i> Cloud-synchronisatie gereed
+        </span>
+        <span>Beveiligde omgeving</span>
       </div>
-
     </div>
   </div>
 
-  <!-- HOOFDCONTAINER -->
-  <main class="max-w-7xl mx-auto w-full p-4 md:p-6 flex-1">
+  <!-- APPLICATIE SCHIL (Verborgen tot ingelogd) -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
 
-    <!-- WEERGAVE 1: ENKEL LEERJAAR -->
-    <div id="singleYearView">
-      <div id="singleYearMainGrid" class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+    <!-- Alleen-lezen Banner (zichtbaar bij ?weergave=overzicht) -->
+    <div id="readonlyBanner" class="hidden bg-indigo-950 text-white px-4 py-2.5 border-b border-indigo-700">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full font-bold">
+            <i class="fa-solid fa-eye"></i> Alleen-lezen Overzicht (Management & Docenten)
+          </span>
+          <span class="text-indigo-200">Selecteer een leerjaar om het periodeoverzicht te bekijken of als 1-pagina PDF op te slaan.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="readonlyYearSelect" onchange="syncReadonlyYear(this.value)" class="bg-indigo-900 border border-indigo-600 text-white rounded px-2.5 py-1 text-xs font-semibold"></select>
+          <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-file-pdf"></i> PDF Export (1 A4)
+          </button>
+          <button onclick="exitReadonlyMode()" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-200 px-2.5 py-1 rounded font-medium">
+            Naar bewerkmodus
+          </button>
+        </div>
+      </div>
+    </div>
 
-        <!-- Sidebar -->
-        <div id="singleYearSidebar" class="lg:col-span-1 space-y-6 edit-only">
-          
-          <!-- Leerjaar & Crebo Selectie -->
-          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
-              <i class="fa-solid fa-graduation-cap text-indigo-600"></i> Leerjaar & Crebo
-            </h2>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Selecteer Leerjaar (A-Z)</label>
-              <div class="flex gap-1.5">
-                <select id="yearSelect" onchange="switchYear()" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                </select>
-                <button type="button" onclick="renameCurrentYear()" title="Naam van geselecteerd leerjaar aanpassen" class="bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
-                  <i class="fa-solid fa-pen"></i>
-                </button>
-                <button type="button" onclick="openDeleteYearModal()" title="Geselecteerd leerjaar verwijderen" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
-                  <i class="fa-solid fa-trash"></i>
-                </button>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Gekoppelde Crebo / Kwalificatie</label>
-              <select id="creboSelect" onchange="updateCreboForYear()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium focus:ring-2 focus:ring-indigo-500 lock-disable">
-                <option value="25414">25414 - Medewerker sport en recreatie (Niv 2)</option>
-                <option value="23366">23366 - Sport- en bewegingsleider (Basis K1 & K2)</option>
-                <option value="27182">27182 - Sport- en bewegingsleider (Niv 3)</option>
-                <option value="27183">27183 - Buurtsportcoach (Niv 4)</option>
-                <option value="27184">27184 - Leefstijlcoach (Niv 4)</option>
-                <option value="27185">27185 - Bewegingsagoog (Niv 4)</option>
-                <option value="27186">27186 - Trainer-coach/Instructeur (Niv 4)</option>
-              </select>
-            </div>
-            <div class="flex gap-2 pt-1">
-              <input type="text" id="newYearInput" placeholder="Nieuw leerjaar..." class="flex-1 border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 lock-disable">
-              <button onclick="addNewYear()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition lock-disable">
-                <i class="fa-solid fa-plus"></i>
-              </button>
-            </div>
+    <!-- Header -->
+    <header class="bg-indigo-900 text-white shadow-md p-4 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <i class="fa-solid fa-cubes text-3xl text-indigo-300"></i>
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight">Curriculum Bouwer MBO</h1>
+            <p class="text-xs text-indigo-200">Kwalificatiedossier Sport & Bewegen (Crebo 23366 - 27186)</p>
           </div>
+        </div>
+        
+        <!-- Actieknoppen Header -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="copyShareableReadonlyLink()" class="bg-sky-700 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Kopieer een schone alleen-lezen link voor management en collega's">
+            <i class="fa-solid fa-share-nodes"></i> Deellink
+          </button>
+          <button onclick="toggleGlobalLock()" id="globalLockBtn" class="edit-only bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
+            <i id="globalLockIcon" class="fa-solid fa-lock"></i> <span id="globalLockText">Curriculum Ontgrendelen</span>
+          </button>
+          <button onclick="openAdminPanel()" id="adminPanelBtn" class="edit-only bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Beheer alle wachtwoorden in Firebase">
+            <i class="fa-solid fa-user-shield"></i> Beheer
+          </button>
+          <button onclick="openImportModal()" class="edit-only bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm lock-disable">
+            <i class="fa-solid fa-file-import"></i> Excel Import
+          </button>
+          <button onclick="exportToExcel()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Exporteer werkmap met Urensamenvatting, Perioderooster en Dekkingsmatrix">
+            <i class="fa-solid fa-file-excel"></i> Excel Export
+          </button>
+          <button onclick="exportToPDF()" id="pdfExportBtn" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Exporteer het periodeoverzicht op 1 A4-pagina">
+            <i class="fa-solid fa-file-pdf"></i> PDF Export (1 A4)
+          </button>
+          <button onclick="logoutStartScreen()" class="bg-indigo-950 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 shadow-sm" title="Vergrendel het startscherm en log uit">
+            <i class="fa-solid fa-right-from-bracket"></i> Uitloggen
+          </button>
+        </div>
+      </div>
+    </header>
 
-          <!-- Normering (Eigen wachtwoord in Firestore) -->
-          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-            <div class="flex justify-between items-center border-b pb-2 gap-2">
-              <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-sliders text-indigo-600"></i> Streefnormen
-              </h2>
-              <div class="flex items-center gap-1">
-                <!-- Sleutelknop streefnormen ook verborgen -->
-                <button type="button" id="changeNormPassBtn" onclick="changeNormsPassword()" class="hidden text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-800 px-2 py-1 rounded font-semibold transition" title="Wachtwoord streefnormen wijzigen">
-                  <i class="fa-solid fa-key"></i>
-                </button>
-                <button type="button" id="normLockBtn" onclick="toggleNormsLock()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-semibold border border-slate-300 transition flex items-center gap-1.5">
-                  <i id="normLockIcon" class="fa-solid fa-lock text-slate-500"></i>
-                  <span id="normLockText">Ontgrendelen</span>
-                </button>
-              </div>
-            </div>
-            <div class="space-y-3 text-sm">
-              <div>
-                <label class="block text-xs font-medium text-slate-600">BOT Streefnorm (Uur)</label>
-                <input type="number" id="normBOT" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600">BPV Streefnorm (40 wk basis)</label>
-                <input type="number" id="normBPV" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600">Flexibele Uren Streefnorm</label>
-                <input type="number" id="normFlex" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
-              </div>
-            </div>
+    <!-- Navigatiestrip & Tabs -->
+    <div id="navStrip" class="bg-indigo-950 text-white border-t border-indigo-800 px-4 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-indigo-300 uppercase tracking-wider mr-1">Weergave:</span>
+          <button id="tabSingleBtn" onclick="switchViewMode('single')" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-calendar-day"></i> Enkel Leerjaar
+          </button>
+          <button id="tabCompareBtn" onclick="switchViewMode('compare')" class="bg-indigo-900/60 hover:bg-indigo-800 text-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-border-all"></i> Volledig Curriculum Crebo
+          </button>
+          <button id="tabMatrixBtn" onclick="switchViewMode('matrix')" class="bg-indigo-900/60 hover:bg-indigo-800 text-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-list-check"></i> Dekkingsmatrix
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs edit-only">
+          <button onclick="exportJSONBackup()" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-2.5 py-1 rounded transition flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> Backup Opslaan
+          </button>
+          <label class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-2.5 py-1 rounded transition flex items-center gap-1.5 cursor-pointer lock-disable">
+            <i class="fa-solid fa-upload"></i> Backup Inladen
+            <input type="file" accept=".json" class="hidden" onchange="importJSONBackup(event)">
+          </label>
+          <div id="borgingStatusBadge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved"></i> <span>Geborgde Status</span>
           </div>
+        </div>
 
-          <!-- Vak Toevoegen / Bewerken Formulier -->
-          <div id="subjectFormCard" class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3 transition-all">
-            <div class="flex justify-between items-center border-b pb-2">
-              <h2 id="formHeading" class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen
+      </div>
+    </div>
+
+    <!-- HOOFDCONTAINER -->
+    <main class="max-w-7xl mx-auto w-full p-4 md:p-6 flex-1">
+
+      <!-- WEERGAVE 1: ENKEL LEERJAAR -->
+      <div id="singleYearView">
+        <div id="singleYearMainGrid" class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+          <!-- Sidebar -->
+          <div id="singleYearSidebar" class="lg:col-span-1 space-y-6 edit-only">
+            
+            <!-- Leerjaar & Crebo Selectie -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+              <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
+                <i class="fa-solid fa-graduation-cap text-indigo-600"></i> Leerjaar & Crebo
               </h2>
-              <button type="button" id="cancelEditBtn" onclick="cancelEditSubject()" class="hidden text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded font-semibold">
-                Annuleren
-              </button>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Selecteer Leerjaar (A-Z)</label>
+                <div class="flex gap-1.5">
+                  <select id="yearSelect" onchange="switchYear()" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  </select>
+                  <button type="button" onclick="renameCurrentYear()" title="Naam van geselecteerd leerjaar aanpassen" class="bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button type="button" onclick="openDeleteYearModal()" title="Geselecteerd leerjaar verwijderen" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2.5 py-2 rounded-lg text-sm font-medium transition lock-disable shrink-0">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Gekoppelde Crebo / Kwalificatie</label>
+                <select id="creboSelect" onchange="updateCreboForYear()" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium focus:ring-2 focus:ring-indigo-500 lock-disable">
+                  <option value="25414">25414 - Medewerker sport en recreatie (Niv 2)</option>
+                  <option value="23366">23366 - Sport- en bewegingsleider (Basis K1 & K2)</option>
+                  <option value="27182">27182 - Sport- en bewegingsleider (Niv 3)</option>
+                  <option value="27183">27183 - Buurtsportcoach (Niv 4)</option>
+                  <option value="27184">27184 - Leefstijlcoach (Niv 4)</option>
+                  <option value="27185">27185 - Bewegingsagoog (Niv 4)</option>
+                  <option value="27186">27186 - Trainer-coach/Instructeur (Niv 4)</option>
+                </select>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <input type="text" id="newYearInput" placeholder="Nieuw leerjaar..." class="flex-1 border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 lock-disable">
+                <button onclick="addNewYear()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition lock-disable">
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+              </div>
             </div>
-            <form onsubmit="saveSubjectForm(event)" class="space-y-3 text-sm">
-              <input type="hidden" id="editSubjectId" value="">
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Naam van het vak</label>
-                <input type="text" id="subjName" required placeholder="bijv. Didactiek of BPV Stage" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Categorie</label>
-                <select id="subjCategory" onchange="handleCategoryChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                  <option value="Generiek">Generiek Deel</option>
-                  <option value="Beroepsspecifiek">Beroepsspecifiek</option>
-                  <option value="Profiel">Profiel</option>
-                  <option value="Project">Projecten</option>
-                  <option value="BPV">BPV (Stage)</option>
-                  <option value="Flexibel">Flexibel</option>
-                </select>
-              </div>
 
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Periode Indeling</label>
-                <select id="subjBlock" onchange="handleBlockChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                  <option value="Periode 1">Periode 1</option>
-                  <option value="Periode 2">Periode 2</option>
-                  <option value="Periode 3">Periode 3</option>
-                  <option value="Periode 4">Periode 4</option>
-                  <option value="Periode 1 & 2">Periode 1 & 2 (Halfjaar 1)</option>
-                  <option value="Periode 2 & 3">Periode 2 & 3</option>
-                  <option value="Periode 3 & 4">Periode 3 & 4 (Halfjaar 2)</option>
-                  <option value="Periode 1, 2 & 3">Periode 1, 2 & 3</option>
-                  <option value="Periode 2, 3 & 4">Periode 2, 3 & 4</option>
-                  <option value="Heel Jaar" selected>Heel Jaar (Periode 1 t/m 4)</option>
-                </select>
+            <!-- Normering (Eigen wachtwoord in Firestore) -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+              <div class="flex justify-between items-center border-b pb-2 gap-2">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <i class="fa-solid fa-sliders text-indigo-600"></i> Streefnormen
+                </h2>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="changeNormPassBtn" onclick="changeNormsPassword()" class="hidden text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-800 px-2 py-1 rounded font-semibold transition" title="Wachtwoord streefnormen wijzigen">
+                    <i class="fa-solid fa-key"></i>
+                  </button>
+                  <button type="button" id="normLockBtn" onclick="toggleNormsLock()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-semibold border border-slate-300 transition flex items-center gap-1.5">
+                    <i id="normLockIcon" class="fa-solid fa-lock text-slate-500"></i>
+                    <span id="normLockText">Ontgrendelen</span>
+                  </button>
+                </div>
               </div>
-
-              <div class="grid grid-cols-2 gap-2">
+              <div class="space-y-3 text-sm">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Duur (weken)</label>
-                  <select id="subjDuration" onchange="recalculateHours('duration')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                    <option value="32" selected>Heel jaar (32 wk)</option>
-                    <option value="24">3 Periodes (24 wk)</option>
-                    <option value="16">2 Periodes (16 wk)</option>
-                    <option value="8">1 Periode (8 wk)</option>
-                    <option value="40">BPV (40 wk)</option>
+                  <label class="block text-xs font-medium text-slate-600">BOT Streefnorm (Uur)</label>
+                  <input type="number" id="normBOT" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600">BPV Streefnorm (40 wk basis)</label>
+                  <input type="number" id="normBPV" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600">Flexibele Uren Streefnorm</label>
+                  <input type="number" id="normFlex" disabled onchange="updateNorms()" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm disabled:opacity-75 focus:ring-2 focus:ring-indigo-500 norm-lock-disable">
+                </div>
+              </div>
+            </div>
+
+            <!-- Vak Toevoegen / Bewerken Formulier -->
+            <div id="subjectFormCard" class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3 transition-all">
+              <div class="flex justify-between items-center border-b pb-2">
+                <h2 id="formHeading" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                  <i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen
+                </h2>
+                <button type="button" id="cancelEditBtn" onclick="cancelEditSubject()" class="hidden text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded font-semibold">
+                  Annuleren
+                </button>
+              </div>
+              <form onsubmit="saveSubjectForm(event)" class="space-y-3 text-sm">
+                <input type="hidden" id="editSubjectId" value="">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Naam van het vak</label>
+                  <input type="text" id="subjName" required placeholder="bijv. Didactiek of BPV Stage" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Categorie</label>
+                  <select id="subjCategory" onchange="handleCategoryChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                    <option value="Generiek">Generiek Deel</option>
+                    <option value="Beroepsspecifiek">Beroepsspecifiek</option>
+                    <option value="Profiel">Profiel</option>
+                    <option value="Project">Projecten</option>
+                    <option value="BPV">BPV (Stage)</option>
+                    <option value="Flexibel">Flexibel</option>
                   </select>
                 </div>
+
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Uren per week</label>
-                  <input type="number" step="0.25" id="subjHoursWeek" min="0" value="2" oninput="recalculateHours('week')" placeholder="bijv. 0,75" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Periode Indeling</label>
+                  <select id="subjBlock" onchange="handleBlockChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                    <option value="Periode 1">Periode 1</option>
+                    <option value="Periode 2">Periode 2</option>
+                    <option value="Periode 3">Periode 3</option>
+                    <option value="Periode 4">Periode 4</option>
+                    <option value="Periode 1 & 2">Periode 1 & 2 (Halfjaar 1)</option>
+                    <option value="Periode 2 & 3">Periode 2 & 3</option>
+                    <option value="Periode 3 & 4">Periode 3 & 4 (Halfjaar 2)</option>
+                    <option value="Periode 1, 2 & 3">Periode 1, 2 & 3</option>
+                    <option value="Periode 2, 3 & 4">Periode 2, 3 & 4</option>
+                    <option value="Heel Jaar" selected>Heel Jaar (Periode 1 t/m 4)</option>
+                  </select>
                 </div>
-              </div>
 
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Totaal uren over periode</label>
-                <input type="number" step="0.25" id="subjTotalHours" min="0" value="64" oninput="recalculateHours('total')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 bg-slate-50 lock-disable">
-              </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Duur (weken)</label>
+                    <select id="subjDuration" onchange="recalculateHours('duration')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                      <option value="32" selected>Heel jaar (32 wk)</option>
+                      <option value="24">3 Periodes (24 wk)</option>
+                      <option value="16">2 Periodes (16 wk)</option>
+                      <option value="8">1 Periode (8 wk)</option>
+                      <option value="40">BPV (40 wk)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Uren per week</label>
+                    <input type="number" step="0.25" id="subjHoursWeek" min="0" value="2" oninput="recalculateHours('week')" placeholder="bijv. 0,75" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                  </div>
+                </div>
 
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Inhoud / Omschrijving vak</label>
-                <textarea id="subjContent" rows="2" placeholder="Inhoud van de lessen, kerntaken, doelen..." class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable"></textarea>
-              </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Totaal uren over periode</label>
+                  <input type="number" step="0.25" id="subjTotalHours" min="0" value="64" oninput="recalculateHours('total')" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 bg-slate-50 lock-disable">
+                </div>
 
-              <!-- Accordion Vakkennis / Vaardigheden -->
-              <div id="competenceAccordionWrapper" class="border rounded-lg p-3 bg-slate-50 space-y-2">
-                <button type="button" onclick="toggleCompetenceAccordion()" class="w-full flex justify-between items-center text-xs font-bold text-indigo-900 focus:outline-none">
-                  <span><i class="fa-solid fa-list-check text-indigo-600 mr-1"></i> Koppelen Eisen</span>
-                  <i id="accordionIcon" class="fa-solid fa-chevron-down"></i>
-                </button>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Inhoud / Omschrijving vak</label>
+                  <textarea id="subjContent" rows="2" placeholder="Inhoud van de lessen, kerntaken, doelen..." class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable"></textarea>
+                </div>
+
+                <!-- Accordion Vakkennis / Vaardigheden -->
+                <div id="competenceAccordionWrapper" class="border rounded-lg p-3 bg-slate-50 space-y-2">
+                  <button type="button" onclick="toggleCompetenceAccordion()" class="w-full flex justify-between items-center text-xs font-bold text-indigo-900 focus:outline-none">
+                    <span><i class="fa-solid fa-list-check text-indigo-600 mr-1"></i> Koppelen Eisen</span>
+                    <i id="accordionIcon" class="fa-solid fa-chevron-down"></i>
+                  </button>
+                  
+                  <div id="competenceAccordionContent" class="hidden space-y-3 pt-2 text-xs max-h-96 overflow-y-auto border-t pr-1">
+                    <div class="flex items-center gap-2 mb-2">
+                      <input type="text" id="searchCompetenceInput" onkeyup="filterCompetenceCheckboxes()" placeholder="Zoek op trefwoord..." class="w-full text-xs p-1.5 border border-slate-300 rounded focus:ring-1 focus:ring-indigo-500">
+                      <button type="button" onclick="toggleAllSubAccordions()" class="text-[10px] bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded font-semibold whitespace-nowrap">
+                        In/Uitvouwen
+                      </button>
+                    </div>
+
+                    <div id="competenceCheckboxesList" class="space-y-2">
+                      <!-- Dynamische geaccordeoneerde lijst per Kerntaak en Categorie -->
+                    </div>
+                  </div>
+                </div>
                 
-                <div id="competenceAccordionContent" class="hidden space-y-3 pt-2 text-xs max-h-96 overflow-y-auto border-t pr-1">
-                  <div class="flex items-center gap-2 mb-2">
-                    <input type="text" id="searchCompetenceInput" onkeyup="filterCompetenceCheckboxes()" placeholder="Zoek op trefwoord..." class="w-full text-xs p-1.5 border border-slate-300 rounded focus:ring-1 focus:ring-indigo-500">
-                    <button type="button" onclick="toggleAllSubAccordions()" class="text-[10px] bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded font-semibold whitespace-nowrap">
-                      In/Uitvouwen
+                <button type="submit" id="submitSubjectBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable">
+                  Toevoegen aan Curriculum
+                </button>
+              </form>
+            </div>
+
+          </div>
+
+          <!-- Dashboard Canvas gebied -->
+          <div id="singleYearDashboardCol" class="lg:col-span-3 space-y-6">
+            <div class="space-y-6">
+              
+              <!-- Hoofdkaart Dashboard -->
+              <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+                <div class="border-b pb-4 flex justify-between items-end flex-wrap gap-2">
+                  <div>
+                    <h2 id="pdfHeaderTitle" class="text-2xl font-bold text-slate-800">Curriculum Dashboard</h2>
+                    <p class="text-xs text-slate-500">Gestapelde opbouw van BOT, BPV en Flexibele uren per leerjaar.</p>
+                  </div>
+                  <div id="pdfHeaderMeta" class="text-right text-xs text-slate-500 font-medium"></div>
+                </div>
+
+                <!-- Gestapelde visualisatie -->
+                <div>
+                  <div class="flex justify-between items-center flex-wrap gap-2 mb-3">
+                    <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                      <i class="fa-solid fa-layer-group text-indigo-600"></i> Gestapelde Urenopbouw
+                    </h3>
+                    <span id="stackDragHintText" class="text-[11px] text-slate-500">Automatisch op kleur gesorteerd (versleepbaar in bewerkmodus)</span>
+                  </div>
+                  
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- BOT -->
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
+                      <div>
+                        <div class="flex justify-between items-center mb-1">
+                          <span class="font-bold text-sm text-indigo-950">BOT Uren (Begeleid)</span>
+                          <span id="botHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">0 / 0u</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-3">Generiek + Beroepsspecifiek + Profiel + Projecten</p>
+                        <div id="stackedBOTBar"
+                             ondragover="handleStackContainerDragOver(event)"
+                             ondragleave="handleStackContainerDragLeave(event)"
+                             ondrop="handleStackContainerDrop(event, 'BOT')"
+                             class="stack-dropzone w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300 transition"></div>
+                      </div>
+                      <div id="botFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
+                    </div>
+
+                    <!-- BPV -->
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
+                      <div>
+                        <div class="flex justify-between items-center mb-1">
+                          <span class="font-bold text-sm text-emerald-950">BPV Uren (Stage)</span>
+                          <span id="bpvHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">0 / 0u</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-3">Berekend op basis van 40 weken</p>
+                        <div id="stackedBPVBar"
+                             ondragover="handleStackContainerDragOver(event)"
+                             ondragleave="handleStackContainerDragLeave(event)"
+                             ondrop="handleStackContainerDrop(event, 'BPV')"
+                             class="stack-dropzone w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300 transition"></div>
+                      </div>
+                      <div id="bpvFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
+                    </div>
+
+                    <!-- Flex -->
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
+                      <div>
+                        <div class="flex justify-between items-center mb-1">
+                          <span class="font-bold text-sm text-amber-950">Flexibele Uren</span>
+                          <span id="flexHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">0 / 0u</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-3">Invulling flexibele uren</p>
+                        <div id="stackedFlexBar"
+                             ondragover="handleStackContainerDragOver(event)"
+                             ondragleave="handleStackContainerDragLeave(event)"
+                             ondrop="handleStackContainerDrop(event, 'Flexibel')"
+                             class="stack-dropzone w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300 transition"></div>
+                      </div>
+                      <div id="flexFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Perioderooster Matrix met Drag & Drop en Alle Vakken Verwijderen -->
+                <div id="periodOverviewSection" class="space-y-3 pt-2 border-t border-slate-200">
+                  <div class="flex justify-between items-center flex-wrap gap-2">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-days text-indigo-600"></i> Roosteroverzicht per Periode (Periode 1 t/m 4)
+                      </h3>
+                      <span id="dragHintText" class="text-[11px] text-slate-500 block">Sleep vakblokjes naar een andere periode of wijzig de volgorde</span>
+                    </div>
+                    <button type="button" onclick="openClearAllModal()" class="edit-only bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 lock-disable">
+                      <i class="fa-solid fa-trash"></i> Alle vakken wissen
                     </button>
                   </div>
 
-                  <div id="competenceCheckboxesList" class="space-y-2">
-                    <!-- Dynamische geaccordeoneerde lijst per Kerntaak en Categorie -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+                    <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                         ondragover="handlePeriodDragOver(event)"
+                         ondragleave="handlePeriodDragLeave(event)"
+                         ondrop="handlePeriodDrop(event, 1)">
+                      <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                        <span>Periode 1</span>
+                        <span id="b1BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
+                      </div>
+                      <div id="block1Canvas" class="space-y-1.5 flex-1"></div>
+                    </div>
+
+                    <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                         ondragover="handlePeriodDragOver(event)"
+                         ondragleave="handlePeriodDragLeave(event)"
+                         ondrop="handlePeriodDrop(event, 2)">
+                      <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                        <span>Periode 2</span>
+                        <span id="b2BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
+                      </div>
+                      <div id="block2Canvas" class="space-y-1.5 flex-1"></div>
+                    </div>
+
+                    <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                         ondragover="handlePeriodDragOver(event)"
+                         ondragleave="handlePeriodDragLeave(event)"
+                         ondrop="handlePeriodDrop(event, 3)">
+                      <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                        <span>Periode 3</span>
+                        <span id="b3BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
+                      </div>
+                      <div id="block3Canvas" class="space-y-1.5 flex-1"></div>
+                    </div>
+
+                    <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
+                         ondragover="handlePeriodDragOver(event)"
+                         ondragleave="handlePeriodDragLeave(event)"
+                         ondrop="handlePeriodDrop(event, 4)">
+                      <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
+                        <span>Periode 4</span>
+                        <span id="b4BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
+                      </div>
+                      <div id="block4Canvas" class="space-y-1.5 flex-1"></div>
+                    </div>
                   </div>
                 </div>
               </div>
-              
-              <button type="submit" id="submitSubjectBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable">
-                Toevoegen aan Curriculum
-              </button>
-            </form>
-          </div>
 
-        </div>
-
-        <!-- Dashboard Canvas gebied -->
-        <div id="singleYearDashboardCol" class="lg:col-span-3 space-y-6">
-          <div class="space-y-6">
-            
-            <!-- Hoofdkaart Dashboard -->
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
-              <div class="border-b pb-4 flex justify-between items-end flex-wrap gap-2">
-                <div>
-                  <h2 id="pdfHeaderTitle" class="text-2xl font-bold text-slate-800">Curriculum Dashboard</h2>
-                  <p class="text-xs text-slate-500">Gestapelde opbouw van BOT, BPV en Flexibele uren per leerjaar.</p>
+              <!-- Vakinhoud & Kwalificatie Koppeling -->
+              <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <div class="border-b pb-3 flex justify-between items-center">
+                  <h3 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-indigo-600"></i> Vakinhoud & Kwalificatie Koppeling
+                  </h3>
+                  <span class="text-xs text-slate-400 font-mono">Documentatie</span>
                 </div>
-                <div id="pdfHeaderMeta" class="text-right text-xs text-slate-500 font-medium"></div>
-              </div>
-
-              <!-- Gestapelde visualisatie -->
-              <div>
-                <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <i class="fa-solid fa-layer-group text-indigo-600"></i> Gestapelde Urenopbouw
-                </h3>
                 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <!-- BOT -->
-                  <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
-                    <div>
-                      <div class="flex justify-between items-center mb-1">
-                        <span class="font-bold text-sm text-indigo-950">BOT Uren (Begeleid)</span>
-                        <span id="botHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">0 / 0u</span>
-                      </div>
-                      <p class="text-[11px] text-slate-500 mb-3">Generiek + Beroepsspecifiek + Profiel + Projecten</p>
-                      <div id="stackedBOTBar" class="w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300"></div>
-                    </div>
-                    <div id="botFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
-                  </div>
-
-                  <!-- BPV -->
-                  <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
-                    <div>
-                      <div class="flex justify-between items-center mb-1">
-                        <span class="font-bold text-sm text-emerald-950">BPV Uren (Stage)</span>
-                        <span id="bpvHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">0 / 0u</span>
-                      </div>
-                      <p class="text-[11px] text-slate-500 mb-3">Berekend op basis van 40 weken</p>
-                      <div id="stackedBPVBar" class="w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300"></div>
-                    </div>
-                    <div id="bpvFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
-                  </div>
-
-                  <!-- Flex -->
-                  <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between">
-                    <div>
-                      <div class="flex justify-between items-center mb-1">
-                        <span class="font-bold text-sm text-amber-950">Flexibele Uren</span>
-                        <span id="flexHeaderStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">0 / 0u</span>
-                      </div>
-                      <p class="text-[11px] text-slate-500 mb-3">Invulling flexibele uren</p>
-                      <div id="stackedFlexBar" class="w-full bg-slate-200 rounded-lg min-h-[160px] p-1 flex flex-col-reverse gap-1 overflow-hidden border border-slate-300"></div>
-                    </div>
-                    <div id="flexFooterText" class="mt-3 pt-2 border-t text-xs text-slate-600 font-medium">Status: 0 uur resterend</div>
-                  </div>
-                </div>
+                <div id="pdfContentList" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
               </div>
 
-              <!-- Perioderooster Matrix met Drag & Drop en Alle Vakken Verwijderen -->
-              <div id="periodOverviewSection" class="space-y-3 pt-2 border-t border-slate-200">
-                <div class="flex justify-between items-center flex-wrap gap-2">
-                  <div>
-                    <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                      <i class="fa-solid fa-calendar-days text-indigo-600"></i> Roosteroverzicht per Periode (Periode 1 t/m 4)
-                    </h3>
-                    <span id="dragHintText" class="text-[11px] text-slate-500 block">Sleep vakblokjes naar een andere periode of wijzig de volgorde</span>
-                  </div>
-                  <button type="button" onclick="openClearAllModal()" class="edit-only bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 lock-disable">
-                    <i class="fa-solid fa-trash"></i> Alle vakken wissen
-                  </button>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
-                  <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
-                       ondragover="handlePeriodDragOver(event)"
-                       ondragleave="handlePeriodDragLeave(event)"
-                       ondrop="handlePeriodDrop(event, 1)">
-                    <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
-                      <span>Periode 1</span>
-                      <span id="b1BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
-                    </div>
-                    <div id="block1Canvas" class="space-y-1.5 flex-1"></div>
-                  </div>
-
-                  <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
-                       ondragover="handlePeriodDragOver(event)"
-                       ondragleave="handlePeriodDragLeave(event)"
-                       ondrop="handlePeriodDrop(event, 2)">
-                    <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
-                      <span>Periode 2</span>
-                      <span id="b2BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
-                    </div>
-                    <div id="block2Canvas" class="space-y-1.5 flex-1"></div>
-                  </div>
-
-                  <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
-                       ondragover="handlePeriodDragOver(event)"
-                       ondragleave="handlePeriodDragLeave(event)"
-                       ondrop="handlePeriodDrop(event, 3)">
-                    <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
-                      <span>Periode 3</span>
-                      <span id="b3BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
-                    </div>
-                    <div id="block3Canvas" class="space-y-1.5 flex-1"></div>
-                  </div>
-
-                  <div class="period-dropzone bg-slate-50 p-3 rounded-lg border-2 border-dashed border-slate-200 min-h-[220px] flex flex-col"
-                       ondragover="handlePeriodDragOver(event)"
-                       ondragleave="handlePeriodDragLeave(event)"
-                       ondrop="handlePeriodDrop(event, 4)">
-                    <div class="font-bold text-xs text-slate-700 border-b pb-1 mb-2 flex justify-between items-center">
-                      <span>Periode 4</span>
-                      <span id="b4BOT" class="text-indigo-700 font-mono text-[11px]">0u BOT</span>
-                    </div>
-                    <div id="block4Canvas" class="space-y-1.5 flex-1"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Vakinhoud & Kwalificatie Koppeling -->
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
-              <div class="border-b pb-3 flex justify-between items-center">
-                <h3 class="text-xl font-bold text-slate-800 flex items-center gap-2">
-                  <i class="fa-solid fa-book-open text-indigo-600"></i> Vakinhoud & Kwalificatie Koppeling
-                </h3>
-                <span class="text-xs text-slate-400 font-mono">Documentatie</span>
-              </div>
-              
-              <div id="pdfContentList" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- WEERGAVE 2: VOLLEDIG CURRICULUM CREBO -->
-    <div id="compareView" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-        <div class="flex justify-between items-center border-b pb-2">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <i class="fa-solid fa-list-check text-indigo-600"></i> Selecteer Leerjaren voor Volledig Curriculum Crebo
-          </h2>
-          <div class="flex gap-2">
-            <button onclick="selectAllYearsForCompare(true)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded">Alles Selecteren</button>
-            <button onclick="selectAllYearsForCompare(false)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded">Wis Selectie</button>
-          </div>
-        </div>
-        <div id="compareYearCheckboxes" class="flex flex-wrap gap-3 pt-1"></div>
-      </div>
-
-      <div class="space-y-6">
-        <div class="bg-indigo-900 text-white p-5 rounded-xl shadow-md flex flex-col md:flex-row justify-between items-center gap-4">
-          <div>
-            <h3 class="text-lg font-bold flex items-center gap-2">
-              <i class="fa-solid fa-chart-line text-indigo-300"></i> Totale Opleiding Urenanalyse
-            </h3>
-            <p id="compareSelectedYearsCountText" class="text-xs text-indigo-200">Selectie: 0 leerjaren gekozen</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-6 text-sm font-mono">
-            <div class="text-center">
-              <div class="text-xs uppercase text-indigo-300 font-sans">Totaal BOT</div>
-              <div id="totalProgBOT" class="text-xl font-bold text-indigo-100">0 u</div>
-            </div>
-            <div class="text-center border-l border-indigo-700 pl-6">
-              <div class="text-xs uppercase text-emerald-300 font-sans">Totaal BPV</div>
-              <div id="totalProgBPV" class="text-xl font-bold text-emerald-300">0 u</div>
-            </div>
-            <div class="text-center border-l border-indigo-700 pl-6">
-              <div class="text-xs uppercase text-amber-300 font-sans">Totaal Flex</div>
-              <div id="totalProgFlex" class="text-xl font-bold text-amber-300">0 u</div>
-            </div>
-            <div class="text-center border-l border-indigo-700 pl-6">
-              <div class="text-xs uppercase text-white font-sans">Totale Opleiding</div>
-              <div id="totalProgAll" class="text-2xl font-bold text-white">0 u</div>
             </div>
           </div>
-        </div>
 
-        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
-          <div class="border-b pb-3 flex justify-between items-end">
-            <div>
-              <h2 class="text-2xl font-bold text-slate-800">Volledig Curriculum Crebo</h2>
-              <p class="text-xs text-slate-500">Overzicht van alle geselecteerde leerjaren en hun specifieke vakkenaanbod.</p>
-            </div>
-          </div>
-          <div id="compareColumnsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start"></div>
         </div>
       </div>
-    </div>
 
-    <!-- WEERGAVE 3: KWALIFICATIEDOSSIER DEKKINGSMATRIX -->
-    <div id="matrixView" class="hidden space-y-6">
-      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
-        <div class="border-b pb-4 flex justify-between items-center flex-wrap gap-3">
-          <div>
-            <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
-              <i class="fa-solid fa-list-check text-indigo-600"></i> Dekkingsmatrix Kwalificatiedossier
+      <!-- WEERGAVE 2: VOLLEDIG CURRICULUM CREBO -->
+      <div id="compareView" class="hidden space-y-6">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-indigo-600"></i> Selecteer Leerjaren voor Volledig Curriculum Crebo
             </h2>
-            <p class="text-xs text-slate-500">Berekend volgens het Niveau & Crebo van de actieve en gekoppelde klassen.</p>
-          </div>
-          <div class="flex items-center gap-4">
-            <div class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 flex items-center gap-2">
-              <i class="fa-solid fa-circle-check"></i> <span id="matrixTotalCoverageText">Dekkingsgraad: 0%</span>
+            <div class="flex gap-2">
+              <button onclick="selectAllYearsForCompare(true)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded">Alles Selecteren</button>
+              <button onclick="selectAllYearsForCompare(false)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded">Wis Selectie</button>
             </div>
           </div>
+          <div id="compareYearCheckboxes" class="flex flex-wrap gap-3 pt-1"></div>
         </div>
 
-        <!-- Filter per Crebo op Matrix -->
-        <div class="flex gap-4 items-center bg-slate-50 p-3 rounded-lg border text-xs">
-          <span class="font-bold text-slate-700">Filter Crebo / Niveau:</span>
-          <select id="matrixCreboFilter" onchange="renderMatrixView()" class="border border-slate-300 rounded p-1.5 bg-white font-medium">
-            <option value="all">Alle Relevante Crebo's / Kerntaken</option>
-            <option value="25414">25414 - Medewerker sport en recreatie (Niv 2 - Geen matrix)</option>
-            <option value="23366">23366 - Sport- en bewegingsleider (Alleen B1-K1 & B1-K2)</option>
-            <option value="27182">27182 - Sport- en bewegingsleider (Niv 3 - Alleen B1-K1 & B1-K2)</option>
-            <option value="27183">27183 - Buurtsportcoach (Niv 4 - Basis + P2-K1 + K2)</option>
-            <option value="27184">27184 - Leefstijlcoach (Niv 4 - Basis + P3-K1 + K2)</option>
-            <option value="27185">27185 - Bewegingsagoog (Niv 4 - Basis + P4-K1 + K2)</option>
-            <option value="27186">27186 - Trainer-coach/Instructeur (Niv 4 - Basis + P5-K1 + K2)</option>
-          </select>
-        </div>
+        <div class="space-y-6">
+          <div class="bg-indigo-900 text-white p-5 rounded-xl shadow-md flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+              <h3 class="text-lg font-bold flex items-center gap-2">
+                <i class="fa-solid fa-chart-line text-indigo-300"></i> Totale Opleiding Urenanalyse
+              </h3>
+              <p id="compareSelectedYearsCountText" class="text-xs text-indigo-200">Selectie: 0 leerjaren gekozen</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-6 text-sm font-mono">
+              <div class="text-center">
+                <div class="text-xs uppercase text-indigo-300 font-sans">Totaal BOT</div>
+                <div id="totalProgBOT" class="text-xl font-bold text-indigo-100">0 u</div>
+              </div>
+              <div class="text-center border-l border-indigo-700 pl-6">
+                <div class="text-xs uppercase text-emerald-300 font-sans">Totaal BPV</div>
+                <div id="totalProgBPV" class="text-xl font-bold text-emerald-300">0 u</div>
+              </div>
+              <div class="text-center border-l border-indigo-700 pl-6">
+                <div class="text-xs uppercase text-amber-300 font-sans">Totaal Flex</div>
+                <div id="totalProgFlex" class="text-xl font-bold text-amber-300">0 u</div>
+              </div>
+              <div class="text-center border-l border-indigo-700 pl-6">
+                <div class="text-xs uppercase text-white font-sans">Totale Opleiding</div>
+                <div id="totalProgAll" class="text-2xl font-bold text-white">0 u</div>
+              </div>
+            </div>
+          </div>
 
-        <!-- Tabel van Kwalificatie-eisen -->
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr class="bg-indigo-900 text-white border-b">
-                <th class="p-3 w-1/12">Code</th>
-                <th class="p-3 w-2/12">Categorie / Type</th>
-                <th class="p-3 w-5/12">Vakkennis / Vaardigheid Omschrijving</th>
-                <th class="p-3 w-1/12 text-center">Status (Aanklikbaar)</th>
-                <th class="p-3 w-3/12">Afgedekt in Vak(ken)</th>
-              </tr>
-            </thead>
-            <tbody id="matrixTableBody" class="divide-y divide-slate-200">
-              <!-- Dynamische matrix rijen -->
-            </tbody>
-          </table>
+          <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+            <div class="border-b pb-3 flex justify-between items-end">
+              <div>
+                <h2 class="text-2xl font-bold text-slate-800">Volledig Curriculum Crebo</h2>
+                <p class="text-xs text-slate-500">Overzicht van alle geselecteerde leerjaren en hun specifieke vakkenaanbod.</p>
+              </div>
+            </div>
+            <div id="compareColumnsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start"></div>
+          </div>
         </div>
       </div>
-    </div>
 
-  </main>
+      <!-- WEERGAVE 3: KWALIFICATIEDOSSIER DEKKINGSMATRIX -->
+      <div id="matrixView" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+          <div class="border-b pb-4 flex justify-between items-center flex-wrap gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-list-check text-indigo-600"></i> Dekkingsmatrix Kwalificatiedossier
+              </h2>
+              <p class="text-xs text-slate-500">Berekend volgens het Niveau & Crebo van de actieve en gekoppelde klassen.</p>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 flex items-center gap-2">
+                <i class="fa-solid fa-circle-check"></i> <span id="matrixTotalCoverageText">Dekkingsgraad: 0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter per Crebo op Matrix -->
+          <div class="flex gap-4 items-center bg-slate-50 p-3 rounded-lg border text-xs">
+            <span class="font-bold text-slate-700">Filter Crebo / Niveau:</span>
+            <select id="matrixCreboFilter" onchange="renderMatrixView()" class="border border-slate-300 rounded p-1.5 bg-white font-medium">
+              <option value="all">Alle Relevante Crebo's / Kerntaken</option>
+              <option value="25414">25414 - Medewerker sport en recreatie (Niv 2 - Geen matrix)</option>
+              <option value="23366">23366 - Sport- en bewegingsleider (Alleen B1-K1 & B1-K2)</option>
+              <option value="27182">27182 - Sport- en bewegingsleider (Niv 3 - Alleen B1-K1 & B1-K2)</option>
+              <option value="27183">27183 - Buurtsportcoach (Niv 4 - Basis + P2-K1 + K2)</option>
+              <option value="27184">27184 - Leefstijlcoach (Niv 4 - Basis + P3-K1 + K2)</option>
+              <option value="27185">27185 - Bewegingsagoog (Niv 4 - Basis + P4-K1 + K2)</option>
+              <option value="27186">27186 - Trainer-coach/Instructeur (Niv 4 - Basis + P5-K1 + K2)</option>
+            </select>
+          </div>
+
+          <!-- Tabel van Kwalificatie-eisen -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-indigo-900 text-white border-b">
+                  <th class="p-3 w-1/12">Code</th>
+                  <th class="p-3 w-2/12">Categorie / Type</th>
+                  <th class="p-3 w-5/12">Vakkennis / Vaardigheid Omschrijving</th>
+                  <th class="p-3 w-1/12 text-center">Status (Aanklikbaar)</th>
+                  <th class="p-3 w-3/12">Afgedekt in Vak(ken)</th>
+                </tr>
+              </thead>
+              <tbody id="matrixTableBody" class="divide-y divide-slate-200">
+                <!-- Dynamische matrix rijen -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
 
   <!-- MODALS -->
+
+  <!-- Beheerdersmodal: Alle Wachtwoorden Beheren -->
+  <div id="adminModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5 border border-amber-200">
+      <div class="flex justify-between items-start border-b pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-user-shield text-amber-600"></i> Beheer — Wachtwoorden Instellen
+          </h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Alle wachtwoorden worden centraal opgeslagen in Firebase Firestore.</p>
+        </div>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form onsubmit="saveAllAdminPasswords(event)" class="space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">1. Startscherm wachtwoord (Toegang tot applicatie)</label>
+          <div class="relative">
+            <input type="text" id="adminStartPassInput" required minlength="4" class="w-full border border-slate-300 rounded-lg p-2.5 pr-9 font-mono text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">2. Curriculum ontgrendelen wachtwoord (Vakken & indeling bewerken)</label>
+          <div class="relative">
+            <input type="text" id="adminCurriculumPassInput" required minlength="4" class="w-full border border-slate-300 rounded-lg p-2.5 pr-9 font-mono text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">3. Streefnormen ontgrendelen wachtwoord (BOT / BPV / Flex uren)</label>
+          <div class="relative">
+            <input type="text" id="adminNormsPassInput" required minlength="4" class="w-full border border-slate-300 rounded-lg p-2.5 pr-9 font-mono text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">4. Beheer-paneel toegangswachtwoord (Deze beheerknop)</label>
+          <div class="relative">
+            <input type="text" id="adminPanelPassInput" required minlength="4" class="w-full border border-slate-300 rounded-lg p-2.5 pr-9 font-mono text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAdminModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg font-semibold transition">
+            Annuleren
+          </button>
+          <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-bold transition flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Alle wachtwoorden opslaan in Firebase
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Vak Details Modal -->
   <div id="detailsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
@@ -760,6 +899,16 @@
       '27184': 'Leefstijlcoach (Niv 4)',
       '27185': 'Bewegingsagoog (Niv 4)',
       '27186': 'Trainer-coach/Instructeur (Niv 4)'
+    };
+
+    // Kleur- en categorievolgorde voor de gestapelde urenopbouw
+    const CATEGORY_COLOR_ORDER = {
+      'Generiek': 1,
+      'Beroepsspecifiek': 2,
+      'Profiel': 3,
+      'Project': 4,
+      'BPV': 5,
+      'Flexibel': 6
     };
 
     const KWALIFICATIEDOSSIER_EISEN = [
@@ -1050,18 +1199,148 @@
     let activeViewMode = 'single';
     let selectedCompareYears = [];
     let isCurriculumLocked = true;
-    let curriculumPassword = '';
+    let curriculumPassword = 'mon1234';
+
+    // Startscherm wachtwoord (opgeslagen in Firebase Firestore onder 'startUnlockPassword')
+    let startScreenPassword = 'MON2026!';
+    let isStartAuthenticated = sessionStorage.getItem('mbo_curriculum_start_auth') === 'true';
 
     // Aparte vergrendelingsstatus voor Streefnormen
     let isNormsLocked = true;
     let normsPassword = 'Niek1976!';
 
+    // Beheer-paneel wachtwoord (opgeslagen in Firebase Firestore onder 'adminUnlockPassword')
+    let adminPanelPassword = 'Niek1976!';
+
     // Alleen-lezen modus via URL (?weergave=overzicht)
     let isReadonlyMode = false;
 
-    // Drag & Drop state
+    // Drag & Drop state (Periodekolommen)
     let draggedSubjectId = null;
     let draggedFromPeriod = null;
+
+    // Drag & Drop state (Gestapelde urenopbouw)
+    let draggedStackSubjectId = null;
+    let draggedStackGroup = null;
+
+    // -------------------------------------------------------------
+    // STARTSCHERM / LOGIN LOGICA
+    // -------------------------------------------------------------
+    function updateAuthUI() {
+      const loginScreen = document.getElementById('loginScreen');
+      const appShell = document.getElementById('appShell');
+
+      if (isStartAuthenticated || isReadonlyMode) {
+        loginScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+      } else {
+        loginScreen.classList.remove('hidden');
+        appShell.classList.add('hidden');
+        setTimeout(() => {
+          const inp = document.getElementById('startPasswordInput');
+          if (inp) inp.focus();
+        }, 50);
+      }
+    }
+
+    function enableLoginButton() {
+      const btn = document.getElementById('startLoginBtn');
+      const spinner = document.getElementById('startLoginSpinner');
+      const btnText = document.getElementById('startLoginBtnText');
+      if (btn) btn.disabled = false;
+      if (spinner) spinner.className = 'fa-solid fa-right-to-bracket';
+      if (btnText) btnText.textContent = 'Inloggen';
+    }
+
+    function handleStartLogin(event) {
+      event.preventDefault();
+      const input = document.getElementById('startPasswordInput');
+      const errorEl = document.getElementById('startLoginError');
+      const entered = (input.value || '').trim();
+
+      if (entered === startScreenPassword) {
+        isStartAuthenticated = true;
+        sessionStorage.setItem('mbo_curriculum_start_auth', 'true');
+        errorEl.classList.add('hidden');
+        input.value = '';
+        updateAuthUI();
+        renderDashboard();
+      } else {
+        errorEl.classList.remove('hidden');
+        input.select();
+      }
+    }
+
+    function toggleStartPasswordVisibility() {
+      const input = document.getElementById('startPasswordInput');
+      const icon = document.getElementById('startPassEyeIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        input.type = 'password';
+        icon.className = 'fa-solid fa-eye';
+      }
+    }
+
+    function logoutStartScreen() {
+      isStartAuthenticated = false;
+      sessionStorage.removeItem('mbo_curriculum_start_auth');
+      closeAdminModal();
+      cancelEditSubject();
+      if (!isCurriculumLocked) {
+        isCurriculumLocked = true;
+        applyLockState();
+      }
+      updateAuthUI();
+    }
+
+    // -------------------------------------------------------------
+    // BEHEER PANEEL (ALLE WACHTWOORDEN BEHEREN)
+    // -------------------------------------------------------------
+    function openAdminPanel() {
+      if (isReadonlyMode) return;
+      const pass = prompt('Voer het beheerderswachtwoord in om toegang te krijgen tot het wachtwoordbeheer:');
+      if (pass === null) return;
+      if (pass !== adminPanelPassword) {
+        alert('Onjuist beheerderswachtwoord!');
+        return;
+      }
+
+      document.getElementById('adminStartPassInput').value = startScreenPassword;
+      document.getElementById('adminCurriculumPassInput').value = curriculumPassword;
+      document.getElementById('adminNormsPassInput').value = normsPassword;
+      document.getElementById('adminPanelPassInput').value = adminPanelPassword;
+      document.getElementById('adminModal').classList.remove('hidden');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    function saveAllAdminPasswords(event) {
+      event.preventDefault();
+      if (isReadonlyMode) return;
+
+      const newStart = document.getElementById('adminStartPassInput').value.trim();
+      const newCurr = document.getElementById('adminCurriculumPassInput').value.trim();
+      const newNorms = document.getElementById('adminNormsPassInput').value.trim();
+      const newAdmin = document.getElementById('adminPanelPassInput').value.trim();
+
+      if (newStart.length < 4 || newCurr.length < 4 || newNorms.length < 4 || newAdmin.length < 4) {
+        alert('Alle wachtwoorden moeten minimaal 4 tekens lang zijn.');
+        return;
+      }
+
+      startScreenPassword = newStart;
+      curriculumPassword = newCurr;
+      normsPassword = newNorms;
+      adminPanelPassword = newAdmin;
+
+      saveData();
+      closeAdminModal();
+      alert('Alle wachtwoorden zijn succesvol bijgewerkt en opgeslagen in Firebase!');
+    }
 
     // -------------------------------------------------------------
     // URL PARAMETERS & ALLEEN-LEZEN DEELLINK
@@ -1109,6 +1388,7 @@
       url.searchParams.delete('weergave');
       url.searchParams.delete('leerjaar');
       window.history.replaceState({}, '', url.toString());
+      updateAuthUI();
       applyLockState();
     }
 
@@ -1177,8 +1457,10 @@
         curriculumData: curriculumData,
         isCurriculumLocked: isCurriculumLocked,
         unlockPassword: curriculumPassword || 'mon1234',
+        startUnlockPassword: startScreenPassword || 'MON2026!',
         isNormsLocked: isNormsLocked,
         normsUnlockPassword: normsPassword || 'Niek1976!',
+        adminUnlockPassword: adminPanelPassword || 'Niek1976!',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(err => console.error("Fout bij opslaan in Firebase Cloud:", err));
     }
@@ -1187,6 +1469,7 @@
 
     function initApp() {
       const { yearParam } = checkUrlParameters();
+      updateAuthUI();
 
       db.collection('curriculum').doc('hoofd_data').onSnapshot((doc) => {
         if (doc.exists) {
@@ -1203,6 +1486,13 @@
             updates.unlockPassword = curriculumPassword;
           }
 
+          if (data.startUnlockPassword) {
+            startScreenPassword = data.startUnlockPassword;
+          } else {
+            startScreenPassword = 'MON2026!';
+            updates.startUnlockPassword = startScreenPassword;
+          }
+
           if (data.normsUnlockPassword) {
             normsPassword = data.normsUnlockPassword;
           } else {
@@ -1210,9 +1500,19 @@
             updates.normsUnlockPassword = normsPassword;
           }
 
+          if (data.adminUnlockPassword) {
+            adminPanelPassword = data.adminUnlockPassword;
+          } else {
+            adminPanelPassword = 'Niek1976!';
+            updates.adminUnlockPassword = adminPanelPassword;
+          }
+
           if (Object.keys(updates).length > 0 && !isReadonlyMode) {
             db.collection('curriculum').doc('hoofd_data').set(updates, { merge: true });
           }
+
+          enableLoginButton();
+          updateAuthUI();
 
           selectedCompareYears = getSortedYears();
           populateYearSelect(isFirstLoad && yearParam ? yearParam : null);
@@ -1232,13 +1532,21 @@
           }
         } else {
           curriculumPassword = 'mon1234';
+          startScreenPassword = 'MON2026!';
           normsPassword = 'Niek1976!';
+          adminPanelPassword = 'Niek1976!';
           initDefaultData();
           saveData();
+          enableLoginButton();
+          updateAuthUI();
         }
       }, (error) => {
         console.error("Fout bij ophalen realtime data uit Firebase:", error);
+        startScreenPassword = 'MON2026!';
+        adminPanelPassword = 'Niek1976!';
         initDefaultData();
+        enableLoginButton();
+        updateAuthUI();
       });
     }
 
@@ -1279,20 +1587,6 @@
       }
     }
 
-    function changeFirebasePassword() {
-      if (isCurriculumLocked || isReadonlyMode) return;
-      const newPass = prompt('Voer een nieuw ontgrendelwachtwoord voor het curriculum in (wordt opgeslagen in Firebase):', curriculumPassword);
-      if (newPass === null) return;
-      const trimmed = newPass.trim();
-      if (trimmed.length < 4) {
-        alert('Het wachtwoord moet minimaal 4 tekens lang zijn.');
-        return;
-      }
-      curriculumPassword = trimmed;
-      saveData();
-      alert('Het nieuwe curriculum-wachtwoord is opgeslagen in Firebase.');
-    }
-
     function toggleNormsLock() {
       if (isReadonlyMode) return;
       if (isNormsLocked) {
@@ -1329,9 +1623,9 @@
     function applyLockState() {
       const lockBtnText = document.getElementById('globalLockText');
       const lockBtnIcon = document.getElementById('globalLockIcon');
-      const changePassBtn = document.getElementById('changePassBtn');
       const badge = document.getElementById('borgingStatusBadge');
       const dragHintText = document.getElementById('dragHintText');
+      const stackDragHintText = document.getElementById('stackDragHintText');
 
       const effectiveLocked = isCurriculumLocked || isReadonlyMode;
 
@@ -1344,21 +1638,20 @@
         }
       });
 
-      // Zorg ervoor dat de wachtwoordknoppen altijd verborgen blijven
-      if (changePassBtn) changePassBtn.classList.add('hidden');
-
       if (effectiveLocked) {
         lockBtnText.textContent = 'Ontgrendelen (Bewerken)';
         lockBtnIcon.className = 'fa-solid fa-lock';
         badge.className = "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
         badge.innerHTML = '<i class="fa-solid fa-shield-halved text-emerald-400"></i> <span>Geborgd & Vastgezet</span>';
         if (dragHintText) dragHintText.textContent = 'Geborgde weergave (alleen-lezen)';
+        if (stackDragHintText) stackDragHintText.textContent = 'Automatisch op kleur gesorteerd';
       } else {
         lockBtnText.textContent = 'Borgen & Vergrendelen';
         lockBtnIcon.className = 'fa-solid fa-lock-open';
         badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
         badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief</span>';
         if (dragHintText) dragHintText.textContent = 'Sleep vakblokjes naar een andere periode of wijzig de volgorde binnen een kolom';
+        if (stackDragHintText) stackDragHintText.textContent = 'Op kleur gesorteerd • Versleep blokjes om de stapelvolgorde aan te passen';
       }
 
       const normLockBtn = document.getElementById('normLockBtn');
@@ -1366,7 +1659,6 @@
       const normLockText = document.getElementById('normLockText');
       const changeNormPassBtn = document.getElementById('changeNormPassBtn');
 
-      // Zorg ervoor dat ook de wachtwoordknop van streefnormen altijd verborgen blijft
       if (changeNormPassBtn) changeNormPassBtn.classList.add('hidden');
 
       document.querySelectorAll('.norm-lock-disable').forEach(el => {
@@ -1794,1253 +2086,3 @@
     }
 
     function recalculateHours(source) {
-      const weeks = parseInt(document.getElementById('subjDuration').value) || 32;
-      const hoursWeekInput = document.getElementById('subjHoursWeek');
-      const totalHoursInput = document.getElementById('subjTotalHours');
-
-      let hoursWeek = parseFloat(hoursWeekInput.value) || 0;
-      let totalHours = parseFloat(totalHoursInput.value) || 0;
-
-      if (source === 'week' || source === 'duration') {
-        totalHours = Math.round(hoursWeek * weeks * 100) / 100;
-        totalHoursInput.value = totalHours;
-      } else if (source === 'total') {
-        hoursWeek = Math.round((totalHours / weeks) * 100) / 100;
-        hoursWeekInput.value = hoursWeek;
-      }
-    }
-
-    function saveSubjectForm(e) {
-      e.preventDefault();
-      if (isCurriculumLocked || isReadonlyMode) {
-        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
-        return;
-      }
-
-      const currentYear = document.getElementById('yearSelect').value;
-      const editId = document.getElementById('editSubjectId').value;
-      const name = document.getElementById('subjName').value.trim();
-      const category = document.getElementById('subjCategory').value;
-      const block = document.getElementById('subjBlock').value;
-      const weeks = parseInt(document.getElementById('subjDuration').value);
-      const hoursWeek = Math.round((parseFloat(document.getElementById('subjHoursWeek').value) || 0) * 100) / 100;
-      const totalHours = Math.round((parseFloat(document.getElementById('subjTotalHours').value) || (hoursWeek * weeks)) * 100) / 100;
-      const content = document.getElementById('subjContent').value.trim();
-
-      const selectedCompetences = Array.from(document.querySelectorAll('input[name="subjCompetence"]:checked')).map(cb => cb.value);
-
-      if (editId) {
-        const index = curriculumData[currentYear].subjects.findIndex(s => String(s.id) === String(editId));
-        if (index !== -1) {
-          curriculumData[currentYear].subjects[index] = {
-            ...curriculumData[currentYear].subjects[index],
-            name,
-            category,
-            block,
-            hoursWeek,
-            weeks,
-            totalHours,
-            content,
-            competences: selectedCompetences
-          };
-        }
-        cancelEditSubject();
-      } else {
-        const newSubject = {
-          id: Date.now(),
-          name,
-          category,
-          block,
-          hoursWeek,
-          weeks,
-          totalHours,
-          content,
-          competences: selectedCompetences
-        };
-        curriculumData[currentYear].subjects.push(newSubject);
-        resetSubjectFormFields();
-      }
-
-      saveData();
-      renderDashboard();
-    }
-
-    function startEditSubject(subject) {
-      if (isCurriculumLocked || isReadonlyMode) {
-        alert('Ontgrendel het curriculum eerst om vakken te bewerken.');
-        return;
-      }
-
-      document.getElementById('editSubjectId').value = subject.id;
-      document.getElementById('subjName').value = subject.name;
-      document.getElementById('subjCategory').value = subject.category;
-
-      const blockSelect = document.getElementById('subjBlock');
-      if (!Array.from(blockSelect.options).some(opt => opt.value === subject.block)) {
-        const opt = document.createElement('option');
-        opt.value = subject.block;
-        opt.textContent = subject.block;
-        blockSelect.appendChild(opt);
-      }
-      blockSelect.value = subject.block;
-      
-      const durationSelect = document.getElementById('subjDuration');
-      if (!Array.from(durationSelect.options).some(opt => opt.value === String(subject.weeks))) {
-        const opt = document.createElement('option');
-        opt.value = subject.weeks;
-        opt.textContent = `${subject.weeks} weken`;
-        durationSelect.appendChild(opt);
-      }
-      durationSelect.value = String(subject.weeks);
-
-      document.getElementById('subjHoursWeek').value = subject.hoursWeek;
-      document.getElementById('subjTotalHours').value = subject.totalHours;
-      document.getElementById('subjContent').value = subject.content || '';
-
-      const comps = subject.competences || [];
-      document.querySelectorAll('input[name="subjCompetence"]').forEach(cb => {
-        cb.checked = comps.includes(cb.value);
-      });
-
-      const card = document.getElementById('subjectFormCard');
-      card.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50/20');
-      document.getElementById('formHeading').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-600"></i> Vak Bewerken';
-      document.getElementById('cancelEditBtn').classList.remove('hidden');
-      
-      const submitBtn = document.getElementById('submitSubjectBtn');
-      submitBtn.textContent = 'Wijzigingen Opslaan';
-      submitBtn.className = 'w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable';
-
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    function cancelEditSubject() {
-      document.getElementById('editSubjectId').value = '';
-      resetSubjectFormFields();
-
-      const card = document.getElementById('subjectFormCard');
-      card.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50/20');
-      document.getElementById('formHeading').innerHTML = '<i class="fa-solid fa-plus-circle text-indigo-600"></i> Vak / BPV Toevoegen';
-      document.getElementById('cancelEditBtn').classList.add('hidden');
-
-      const submitBtn = document.getElementById('submitSubjectBtn');
-      submitBtn.textContent = 'Toevoegen aan Curriculum';
-      submitBtn.className = 'w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow lock-disable';
-    }
-
-    function resetSubjectFormFields() {
-      document.getElementById('subjName').value = '';
-      document.getElementById('subjCategory').value = 'Generiek';
-      document.getElementById('subjBlock').value = 'Heel Jaar';
-      document.getElementById('subjDuration').value = '32';
-      document.getElementById('subjHoursWeek').value = '2';
-      document.getElementById('subjTotalHours').value = '64';
-      document.getElementById('subjContent').value = '';
-      document.querySelectorAll('input[name="subjCompetence"]').forEach(cb => cb.checked = false);
-    }
-
-    function openClearAllModal() {
-      if (isCurriculumLocked || isReadonlyMode) {
-        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
-        return;
-      }
-      const currentYear = document.getElementById('yearSelect').value;
-      const subjects = (curriculumData[currentYear] && curriculumData[currentYear].subjects) || [];
-      if (subjects.length === 0) {
-        alert('Er staan momenteel geen vakken in dit leerjaar om te wissen.');
-        return;
-      }
-      document.getElementById('clearAllYearLabel').textContent = `${currentYear} (${subjects.length} vakken)`;
-      document.getElementById('clearAllConfirmInput').value = '';
-      document.getElementById('confirmClearAllBtn').disabled = true;
-      document.getElementById('clearAllModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('clearAllConfirmInput').focus(), 50);
-    }
-
-    function closeClearAllModal() {
-      document.getElementById('clearAllModal').classList.add('hidden');
-      document.getElementById('clearAllConfirmInput').value = '';
-    }
-
-    function validateClearAllInput() {
-      const val = document.getElementById('clearAllConfirmInput').value.trim();
-      document.getElementById('confirmClearAllBtn').disabled = (val !== 'GOEDKEUREN');
-    }
-
-    function executeClearAllSubjects() {
-      if (isCurriculumLocked || isReadonlyMode) return;
-      const val = document.getElementById('clearAllConfirmInput').value.trim();
-      if (val !== 'GOEDKEUREN') return;
-
-      const currentYear = document.getElementById('yearSelect').value;
-      cancelEditSubject();
-      curriculumData[currentYear].subjects = [];
-      saveData();
-      closeClearAllModal();
-      renderDashboard();
-    }
-
-    // DRAG & DROP VOOR BLOKJES IN PERIODEKOLOMMEN
-    function handleBlockDragStart(event, subjectId, fromPeriod) {
-      if (isCurriculumLocked || isReadonlyMode) {
-        event.preventDefault();
-        return;
-      }
-      draggedSubjectId = subjectId;
-      draggedFromPeriod = fromPeriod;
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(subjectId));
-      event.currentTarget.classList.add('dragging');
-    }
-
-    function handleBlockDragEnd(event) {
-      event.currentTarget.classList.remove('dragging');
-      document.querySelectorAll('.period-dropzone').forEach(z => z.classList.remove('drag-over'));
-      document.querySelectorAll('.draggable-block').forEach(b => b.classList.remove('drag-target-top'));
-      draggedSubjectId = null;
-      draggedFromPeriod = null;
-    }
-
-    function handlePeriodDragOver(event) {
-      if (isCurriculumLocked || isReadonlyMode || draggedSubjectId === null) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      event.currentTarget.classList.add('drag-over');
-    }
-
-    function handlePeriodDragLeave(event) {
-      if (!event.currentTarget.contains(event.relatedTarget)) {
-        event.currentTarget.classList.remove('drag-over');
-      }
-    }
-
-    function handleBlockItemDragOver(event) {
-      if (isCurriculumLocked || isReadonlyMode || draggedSubjectId === null) return;
-      event.preventDefault();
-      event.currentTarget.classList.add('drag-target-top');
-    }
-
-    function handleBlockItemDragLeave(event) {
-      event.currentTarget.classList.remove('drag-target-top');
-    }
-
-    function handlePeriodDrop(event, targetPeriod, targetSubjectId = null) {
-      event.preventDefault();
-      event.stopPropagation();
-
-      document.querySelectorAll('.period-dropzone').forEach(z => z.classList.remove('drag-over'));
-      document.querySelectorAll('.draggable-block').forEach(b => b.classList.remove('drag-target-top'));
-
-      if (isCurriculumLocked || isReadonlyMode || draggedSubjectId === null) return;
-
-      const currentYear = document.getElementById('yearSelect').value;
-      const subjects = curriculumData[currentYear].subjects;
-      const fromIndex = subjects.findIndex(s => String(s.id) === String(draggedSubjectId));
-      if (fromIndex === -1) return;
-
-      const movedSubject = subjects[fromIndex];
-
-      if (draggedFromPeriod !== targetPeriod) {
-        movedSubject.block = shiftBlockToPeriod(movedSubject.block, draggedFromPeriod, targetPeriod);
-      }
-
-      if (targetSubjectId !== null && String(targetSubjectId) !== String(draggedSubjectId)) {
-        subjects.splice(fromIndex, 1);
-        const toIndex = subjects.findIndex(s => String(s.id) === String(targetSubjectId));
-        if (toIndex !== -1) {
-          subjects.splice(toIndex, 0, movedSubject);
-        } else {
-          subjects.push(movedSubject);
-        }
-      }
-
-      draggedSubjectId = null;
-      draggedFromPeriod = null;
-      saveData();
-      renderDashboard();
-    }
-
-    function renderDashboard() {
-      const currentYear = document.getElementById('yearSelect').value;
-      const data = curriculumData[currentYear] || { crebo: '27183', norms: { bot: 700, bpv: 250, flex: 50 }, subjects: [] };
-
-      const stackedBOT = document.getElementById('stackedBOTBar');
-      const stackedBPV = document.getElementById('stackedBPVBar');
-      const stackedFlex = document.getElementById('stackedFlexBar');
-
-      stackedBOT.innerHTML = ''; stackedBPV.innerHTML = ''; stackedFlex.innerHTML = '';
-
-      const periodCanvases = {
-        1: document.getElementById('block1Canvas'),
-        2: document.getElementById('block2Canvas'),
-        3: document.getElementById('block3Canvas'),
-        4: document.getElementById('block4Canvas')
-      };
-      Object.values(periodCanvases).forEach(c => c.innerHTML = '');
-
-      const pdfList = document.getElementById('pdfContentList');
-      pdfList.innerHTML = '';
-
-      let totalBOT = 0, totalBPV = 0, totalFlex = 0;
-      const periodBOTSums = { 1: 0, 2: 0, 3: 0, 4: 0 };
-      const effectiveLocked = isCurriculumLocked || isReadonlyMode;
-
-      data.subjects.forEach(subject => {
-        const isBPV = subject.category === 'BPV';
-        const isFlex = subject.category === 'Flexibel';
-        const isBOT = !isBPV && !isFlex;
-
-        if (isBPV) totalBPV += subject.totalHours;
-        else if (isFlex) totalFlex += subject.totalHours;
-        else totalBOT += subject.totalHours;
-
-        let bgClass = 'bg-slate-500 text-white';
-        switch(subject.category) {
-          case 'Generiek': bgClass = 'bg-indigo-500 text-white'; break;
-          case 'Beroepsspecifiek': bgClass = 'bg-sky-500 text-white'; break;
-          case 'Profiel': bgClass = 'bg-violet-600 text-white'; break;
-          case 'Project': bgClass = 'bg-purple-500 text-white'; break;
-          case 'BPV': bgClass = 'bg-emerald-500 text-white'; break;
-          case 'Flexibel': bgClass = 'bg-amber-500 text-white'; break;
-        }
-
-        let normTarget = isBPV ? data.norms.bpv : (isFlex ? data.norms.flex : data.norms.bot);
-        const percOfNorm = normTarget > 0 ? (subject.totalHours / normTarget) * 100 : 0;
-        
-        const stackedItem = document.createElement('div');
-        stackedItem.className = `${bgClass} p-1.5 rounded text-[11px] flex justify-between items-center cursor-pointer hover:opacity-90 font-medium`;
-        stackedItem.style.minHeight = `${Math.max(26, percOfNorm * 1.8)}px`;
-        stackedItem.onclick = () => openModal(subject);
-        stackedItem.innerHTML = `
-          <span class="truncate font-semibold">${subject.name} (${subject.block})</span>
-          <span class="font-mono text-[10px] bg-black/20 px-1 py-0.5 rounded whitespace-nowrap ml-1">${formatHours(subject.totalHours)}u</span>
-        `;
-
-        if (isBPV) stackedBPV.appendChild(stackedItem);
-        else if (isFlex) stackedFlex.appendChild(stackedItem);
-        else stackedBOT.appendChild(stackedItem);
-
-        const periods = getPeriodsForBlock(subject.block);
-        const hoursPerPeriod = subject.totalHours / periods.length;
-
-        periods.forEach(pNum => {
-          if (isBOT) {
-            periodBOTSums[pNum] += hoursPerPeriod;
-          }
-
-          const blockBadge = document.createElement('div');
-          const dragCursor = effectiveLocked ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing';
-          blockBadge.className = `draggable-block ${bgClass} p-2 rounded border shadow-xs text-xs ${dragCursor} hover:opacity-90 flex justify-between items-center gap-1.5 select-none transition`;
-          blockBadge.draggable = !effectiveLocked;
-
-          if (!effectiveLocked) {
-            blockBadge.ondragstart = (e) => handleBlockDragStart(e, subject.id, pNum);
-            blockBadge.ondragend = (e) => handleBlockDragEnd(e);
-            blockBadge.ondragover = (e) => handleBlockItemDragOver(e);
-            blockBadge.ondragleave = (e) => handleBlockItemDragLeave(e);
-            blockBadge.ondrop = (e) => handlePeriodDrop(e, pNum, subject.id);
-          }
-
-          blockBadge.onclick = () => openModal(subject);
-          blockBadge.innerHTML = `
-            <div class="flex items-center gap-1.5 min-w-0">
-              ${!effectiveLocked ? '<i class="fa-solid fa-grip-vertical opacity-60 text-[10px] shrink-0"></i>' : ''}
-              <div class="truncate">
-                <div class="font-bold truncate">${subject.name}</div>
-                <div class="text-[10px] opacity-90 truncate">${subject.category} • ${formatHours(subject.hoursWeek)}u/wk</div>
-              </div>
-            </div>
-            <div class="text-right font-mono pl-1 whitespace-nowrap shrink-0">
-              <div class="text-xs font-bold">${formatHours(hoursPerPeriod)}u</div>
-              ${periods.length > 1 ? `<div class="text-[9px] opacity-80">tot. ${formatHours(subject.totalHours)}u</div>` : ''}
-            </div>
-          `;
-          periodCanvases[pNum].appendChild(blockBadge);
-        });
-
-        let compBadges = '';
-        if (subject.competences && subject.competences.length > 0) {
-          compBadges = subject.competences.map(cid => {
-            const match = KWALIFICATIEDOSSIER_EISEN.find(e => e.id === cid);
-            return match ? `<span class="bg-indigo-100 text-indigo-900 text-[9px] px-1.5 py-0.5 rounded border border-indigo-200">[${match.kerntaak}] ${match.tekst}</span>` : '';
-          }).join(' ');
-        }
-
-        const contentCard = document.createElement('div');
-        contentCard.className = 'bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs space-y-1.5 cursor-pointer hover:border-indigo-300 transition';
-        contentCard.onclick = () => openModal(subject);
-        contentCard.innerHTML = `
-          <div class="flex justify-between font-bold text-slate-800 border-b pb-1">
-            <span>${subject.name} <span class="font-normal text-slate-500">(${subject.category})</span></span>
-            <span class="font-mono text-indigo-700">${formatHours(subject.totalHours)} Uur (${formatHours(subject.hoursWeek)}u/wk) • ${subject.block}</span>
-          </div>
-          <p class="text-slate-700 italic whitespace-pre-wrap text-[11px]">${subject.content || 'Geen inhoudsomschrijving.'}</p>
-          ${compBadges ? `<div class="pt-1 flex flex-wrap gap-1 border-t mt-1">${compBadges}</div>` : ''}
-        `;
-        pdfList.appendChild(contentCard);
-      });
-
-      document.getElementById('botHeaderStatus').textContent = `${formatHours(totalBOT)} / ${data.norms.bot}u`;
-      document.getElementById('bpvHeaderStatus').textContent = `${formatHours(totalBPV)} / ${data.norms.bpv}u`;
-      document.getElementById('flexHeaderStatus').textContent = `${formatHours(totalFlex)} / ${data.norms.flex}u`;
-
-      updateFooterStatus('botFooterText', totalBOT, data.norms.bot);
-      updateFooterStatus('bpvFooterText', totalBPV, data.norms.bpv);
-      updateFooterStatus('flexFooterText', totalFlex, data.norms.flex);
-
-      document.getElementById('b1BOT').textContent = `${formatHours(periodBOTSums[1])}u BOT`;
-      document.getElementById('b2BOT').textContent = `${formatHours(periodBOTSums[2])}u BOT`;
-      document.getElementById('b3BOT').textContent = `${formatHours(periodBOTSums[3])}u BOT`;
-      document.getElementById('b4BOT').textContent = `${formatHours(periodBOTSums[4])}u BOT`;
-
-      document.getElementById('pdfHeaderMeta').innerHTML = `
-        <div>Crebo: <strong>${data.crebo || '27183'}</strong> • Totaal: <strong>${formatHours(totalBOT + totalBPV + totalFlex)}u</strong></div>
-      `;
-    }
-
-    // WEERGAVE 2: VOLLEDIG CURRICULUM CREBO (alfabetisch gesorteerd)
-    function renderCompareView() {
-      const container = document.getElementById('compareColumnsContainer');
-      container.innerHTML = '';
-      let progBOTSum = 0, progBPVSum = 0, progFlexSum = 0;
-
-      const sortedSelectedYears = [...selectedCompareYears].sort((a, b) =>
-        a.localeCompare(b, 'nl', { sensitivity: 'base', numeric: true })
-      );
-
-      document.getElementById('compareSelectedYearsCountText').textContent = `Selectie: ${sortedSelectedYears.length} leerjaar/leerjaren gekozen`;
-
-      sortedSelectedYears.forEach(year => {
-        const data = curriculumData[year];
-        if (!data) return;
-
-        let yearBOT = 0, yearBPV = 0, yearFlex = 0;
-        data.subjects.forEach(s => {
-          if (s.category === 'BPV') yearBPV += s.totalHours;
-          else if (s.category === 'Flexibel') yearFlex += s.totalHours;
-          else yearBOT += s.totalHours;
-        });
-
-        progBOTSum += yearBOT; progBPVSum += yearBPV; progFlexSum += yearFlex;
-
-        let subjectsHtml = '';
-        if (data.subjects && data.subjects.length > 0) {
-          subjectsHtml = data.subjects.map(subj => {
-            let catColor = 'border-l-4 border-indigo-500 bg-white';
-            if (subj.category === 'BPV') catColor = 'border-l-4 border-emerald-500 bg-white';
-            else if (subj.category === 'Flexibel') catColor = 'border-l-4 border-amber-500 bg-white';
-            else if (subj.category === 'Beroepsspecifiek') catColor = 'border-l-4 border-sky-500 bg-white';
-            else if (subj.category === 'Profiel') catColor = 'border-l-4 border-violet-600 bg-white';
-            else if (subj.category === 'Project') catColor = 'border-l-4 border-purple-500 bg-white';
-
-            return `
-              <div class="${catColor} p-2 rounded shadow-xs border text-xs space-y-1">
-                <div class="flex justify-between items-start">
-                  <span class="font-bold text-slate-800 leading-tight">${subj.name}</span>
-                  <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 whitespace-nowrap ml-1">${formatHours(subj.totalHours)}u</span>
-                </div>
-                <div class="flex justify-between items-center text-[10px] text-slate-500">
-                  <span>${subj.category}</span>
-                  <span class="font-medium text-indigo-900">${subj.block}</span>
-                </div>
-              </div>
-            `;
-          }).join('');
-        } else {
-          subjectsHtml = `<div class="p-3 text-center text-xs text-slate-400 italic bg-white rounded border">Nog geen vakken toegegevoegd.</div>`;
-        }
-
-        const yearCard = document.createElement('div');
-        yearCard.className = 'bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shadow-sm';
-        yearCard.innerHTML = `
-          <div class="border-b pb-2 flex justify-between items-center">
-            <div>
-              <h4 class="font-bold text-sm text-slate-900">${year}</h4>
-              <span class="text-[10px] bg-indigo-100 text-indigo-900 px-1.5 py-0.5 rounded font-mono font-semibold">Crebo ${data.crebo || '27183'}</span>
-            </div>
-            <div class="text-right text-[11px] font-mono font-bold text-indigo-900">
-              ${formatHours(yearBOT + yearBPV + yearFlex)}u Totaal
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-1 text-[10px] font-mono bg-indigo-50/50 p-2 rounded border border-indigo-100 text-center">
-            <div><span class="block text-slate-400">BOT</span><span class="font-bold text-indigo-900">${formatHours(yearBOT)}/${data.norms.bot}u</span></div>
-            <div><span class="block text-slate-400">BPV</span><span class="font-bold text-emerald-800">${formatHours(yearBPV)}/${data.norms.bpv}u</span></div>
-            <div><span class="block text-slate-400">FLEX</span><span class="font-bold text-amber-800">${formatHours(yearFlex)}/${data.norms.flex}u</span></div>
-          </div>
-
-          <div class="space-y-2 pt-1">
-            <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex justify-between">
-              <span>Opgenomen Vakken</span>
-              <span class="text-slate-400">(${data.subjects.length})</span>
-            </div>
-            <div class="space-y-1.5 max-h-96 overflow-y-auto pr-1">
-              ${subjectsHtml}
-            </div>
-          </div>
-        `;
-        container.appendChild(yearCard);
-      });
-
-      document.getElementById('totalProgBOT').textContent = `${formatHours(progBOTSum)} u`;
-      document.getElementById('totalProgBPV').textContent = `${formatHours(progBPVSum)} u`;
-      document.getElementById('totalProgFlex').textContent = `${formatHours(progFlexSum)} u`;
-      document.getElementById('totalProgAll').textContent = `${formatHours(progBOTSum + progBPVSum + progFlexSum)} u`;
-    }
-
-    // WEERGAVE 3: DEKKINGSMATRIX
-    function renderMatrixView() {
-      const tbody = document.getElementById('matrixTableBody');
-      const filterCrebo = document.getElementById('matrixCreboFilter').value;
-      tbody.innerHTML = '';
-
-      if (filterCrebo === '25414') {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="5" class="p-8 text-center text-slate-500 italic bg-slate-50">
-              <i class="fa-solid fa-info-circle text-2xl text-indigo-400 block mb-2"></i>
-              Voor Niveau 2 (Crebo 25414) hoeven geen specifieke vakkennis- en vaardigheidseisen in de dekkingsmatrix te staan.
-            </td>
-          </tr>
-        `;
-        document.getElementById('matrixTotalCoverageText').textContent = `Niveau 2 Vrijgesteld van Dekkingsmatrix`;
-        return;
-      }
-
-      let filteredEisen = KWALIFICATIEDOSSIER_EISEN.filter(e => {
-        if (filterCrebo === 'all') {
-          return true;
-        } else if (filterCrebo === '27182' || filterCrebo === '23366') {
-          return e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2';
-        } else if (NIV4_CREBOS.includes(filterCrebo)) {
-          if (e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2') return true;
-          if (e.kerntaak === 'Projectmatig (K2)') return true;
-          if (filterCrebo === '27183' && e.kerntaak === 'P2-K1') return true;
-          if (filterCrebo === '27184' && e.kerntaak === 'P3-K1') return true;
-          if (filterCrebo === '27185' && e.kerntaak === 'P4-K1') return true;
-          if (filterCrebo === '27186' && e.kerntaak === 'P5-K1') return true;
-          return false;
-        }
-        return true;
-      });
-
-      let coveredCount = 0;
-
-      filteredEisen.forEach(e => {
-        let coveredBySubjects = [];
-
-        getSortedYears().forEach(year => {
-          curriculumData[year].subjects.forEach(subj => {
-            if (subj.competences && subj.competences.includes(e.id)) {
-              coveredBySubjects.push({ year, subjName: subj.name, subjId: subj.id });
-            }
-          });
-        });
-
-        const isCovered = coveredBySubjects.length > 0;
-        if (isCovered) coveredCount++;
-
-        const tr = document.createElement('tr');
-        tr.className = isCovered ? 'bg-emerald-50/40 hover:bg-emerald-100/40' : 'bg-rose-50/40 hover:bg-rose-100/40';
-        tr.innerHTML = `
-          <td class="p-2.5 font-bold font-mono text-indigo-950">${e.kerntaak}</td>
-          <td class="p-2.5 font-semibold text-slate-600">${e.cat} (${e.type})</td>
-          <td class="p-2.5 font-medium text-slate-800">${e.tekst}</td>
-          <td class="p-2.5 text-center">
-            <button onclick="openLinkModal('${e.id}')" class="cursor-pointer transition lock-disable" title="Klik om eis te koppelen aan vak">
-              ${isCovered 
-                ? '<span class="bg-emerald-200 hover:bg-emerald-300 text-emerald-900 text-[10px] px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 shadow-xs"><i class="fa-solid fa-check"></i> Afgedekt</span>' 
-                : '<span class="bg-rose-200 hover:bg-rose-300 text-rose-900 text-[10px] px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 shadow-xs"><i class="fa-solid fa-xmark"></i> Niet afgedekt</span>'
-              }
-            </button>
-          </td>
-          <td class="p-2.5 text-slate-600 italic text-[11px]">
-            ${isCovered 
-              ? coveredBySubjects.map(s => `<span class="bg-white border px-1.5 py-0.5 rounded mr-1 font-sans text-slate-800">${s.subjName} (${s.year})</span>`).join('') 
-              : '<span class="text-rose-400">Nog niet toegewezen aan een vak</span>'
-            }
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      const totalEisen = filteredEisen.length;
-      const percentage = totalEisen > 0 ? Math.round((coveredCount / totalEisen) * 100) : 0;
-      document.getElementById('matrixTotalCoverageText').textContent = `Dekkingsgraad: ${percentage}% (${coveredCount} / ${totalEisen} eisen afgedekt)`;
-      applyLockState();
-    }
-
-    function openLinkModal(competenceId) {
-      if (isCurriculumLocked || isReadonlyMode) {
-        alert('Het curriculum is geborgd. Ontgrendel eerst de applicatie.');
-        return;
-      }
-
-      const match = KWALIFICATIEDOSSIER_EISEN.find(e => e.id === competenceId);
-      const container = document.getElementById('linkModalContent');
-      
-      let html = `
-        <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-lg mb-3">
-          <div class="font-bold text-indigo-900">[${match.kerntaak} ${match.type}]</div>
-          <div class="text-slate-800 font-medium">${match.tekst}</div>
-          <div class="text-[10px] text-slate-500">${match.cat}</div>
-        </div>
-        <p class="font-semibold text-slate-700 mb-2">Vink de vakken aan waarin deze eis behandeld wordt:</p>
-        <div class="space-y-2 max-h-60 overflow-y-auto border rounded p-2 bg-slate-50">
-      `;
-
-      let hasSubjects = false;
-      getSortedYears().forEach(year => {
-        curriculumData[year].subjects.forEach(subj => {
-          hasSubjects = true;
-          const isChecked = subj.competences && subj.competences.includes(competenceId);
-          html += `
-            <label class="flex items-center gap-2 p-1.5 bg-white rounded border cursor-pointer hover:bg-slate-100">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompetenceForSubject('${year.replace(/'/g, "\\'")}', ${subj.id}, '${competenceId}')" class="rounded text-indigo-600 focus:ring-indigo-500">
-              <div>
-                <span class="font-bold text-slate-800">${subj.name}</span>
-                <span class="text-[10px] text-slate-500"> (${year} • ${subj.block})</span>
-              </div>
-            </label>
-          `;
-        });
-      });
-
-      if (!hasSubjects) {
-        html += `<p class="text-slate-400 italic">Er zijn nog geen vakken aangemaakt in de opleiding.</p>`;
-      }
-
-      html += `</div>`;
-      container.innerHTML = html;
-      document.getElementById('linkCompetenceModal').classList.remove('hidden');
-    }
-
-    function toggleCompetenceForSubject(year, subjectId, competenceId) {
-      if (isReadonlyMode) return;
-      const subj = curriculumData[year].subjects.find(s => s.id === subjectId);
-      if (!subj) return;
-
-      if (!subj.competences) subj.competences = [];
-
-      if (subj.competences.includes(competenceId)) {
-        subj.competences = subj.competences.filter(id => id !== competenceId);
-      } else {
-        subj.competences.push(competenceId);
-      }
-
-      saveData();
-      renderMatrixView();
-    }
-
-    function closeLinkModal() { document.getElementById('linkCompetenceModal').classList.add('hidden'); }
-
-    function updateFooterStatus(elementId, current, norm) {
-      const diff = Math.round((norm - current) * 100) / 100;
-      const elem = document.getElementById(elementId);
-      if (diff === 0) {
-        elem.className = 'mt-3 pt-2 border-t text-xs font-bold text-emerald-600';
-        elem.textContent = '✓ Perfect gevuld (100%)';
-      } else if (diff > 0) {
-        elem.className = 'mt-3 pt-2 border-t text-xs font-medium text-amber-600';
-        elem.textContent = `Nog ${formatHours(diff)} uur in te vullen`;
-      } else {
-        elem.className = 'mt-3 pt-2 border-t text-xs font-bold text-rose-600';
-        elem.textContent = `⚠ Overschrijding van ${formatHours(Math.abs(diff))} uur`;
-      }
-    }
-
-    function openModal(subject) {
-      const modal = document.getElementById('detailsModal');
-      const body = document.getElementById('modalBody');
-      const title = document.getElementById('modalTitle');
-      const editBtn = document.getElementById('modalEditBtn');
-      const deleteBtn = document.getElementById('modalDeleteBtn');
-
-      title.textContent = subject.name;
-
-      let compList = '';
-      if (subject.competences && subject.competences.length > 0) {
-        compList = subject.competences.map(cid => {
-          const m = KWALIFICATIEDOSSIER_EISEN.find(e => e.id === cid);
-          return m ? `<li class="text-[11px] font-medium text-indigo-900">• [${m.kerntaak}] ${m.tekst}</li>` : '';
-        }).join('');
-      }
-
-      body.innerHTML = `
-        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border text-xs">
-          <div><strong>Categorie:</strong> ${subject.category}</div>
-          <div><strong>Periode:</strong> ${subject.block}</div>
-          <div><strong>Uren/week:</strong> ${formatHours(subject.hoursWeek)} u</div>
-          <div><strong>Totaal:</strong> ${formatHours(subject.totalHours)} u</div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Inhoud & Omschrijving:</label>
-          <p class="bg-slate-50 p-3 rounded-lg border text-slate-700 text-xs whitespace-pre-wrap">${subject.content || 'Geen inhoud meegegeven.'}</p>
-        </div>
-        ${compList ? `<div><label class="block text-xs font-semibold text-slate-600 mb-1">Gekoppelde Eisen:</label><ul class="bg-indigo-50/50 p-2.5 rounded border border-indigo-100 space-y-1">${compList}</ul></div>` : ''}
-      `;
-
-      editBtn.onclick = () => { closeModal(); startEditSubject(subject); };
-      deleteBtn.onclick = () => { deleteSubject(subject.id); closeModal(); };
-      modal.classList.remove('hidden');
-      applyLockState();
-    }
-
-    function closeModal() { document.getElementById('detailsModal').classList.add('hidden'); }
-    function openImportModal() {
-      if (isCurriculumLocked || isReadonlyMode) { alert('Het curriculum is geborgd.'); return; }
-      document.getElementById('importModal').classList.remove('hidden');
-    }
-    function closeImportModal() { document.getElementById('importModal').classList.add('hidden'); }
-
-    function deleteSubject(subjectId) {
-      if (isCurriculumLocked || isReadonlyMode) { alert('Het curriculum is geborgd.'); return; }
-      const currentYear = document.getElementById('yearSelect').value;
-      if (String(document.getElementById('editSubjectId').value) === String(subjectId)) {
-        cancelEditSubject();
-      }
-      curriculumData[currentYear].subjects = curriculumData[currentYear].subjects.filter(s => s.id !== subjectId);
-      saveData();
-      renderDashboard();
-    }
-
-    function downloadExcelTemplate() {
-      const sampleRows = [
-        {
-          'Vaknaam': 'Trainingsleer',
-          'Categorie': 'Beroepsspecifiek',
-          'Blok': 'Heel Jaar',
-          'Duur': 32,
-          'Totaal Uren': 24,
-          'Uren per week': 0.75,
-          'Inhoud': 'Anatomie, fysiologie en trainingsprincipes'
-        },
-        {
-          'Vaknaam': 'BPV Stage',
-          'Categorie': 'BPV',
-          'Blok': 'Heel Jaar',
-          'Duur': 40,
-          'Totaal Uren': 250,
-          'Uren per week': 6.25,
-          'Inhoud': 'Praktijkstage bij sportvereniging of beweegaanbieder'
-        }
-      ];
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sampleRows), "Sjabloon");
-      XLSX.writeFile(wb, "Sjabloon_Curriculum_Import.xlsx");
-    }
-
-    function importExcel(event) {
-      if (isCurriculumLocked || isReadonlyMode) return;
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
-
-          const currentYear = document.getElementById('yearSelect').value;
-          let importedCount = 0;
-
-          jsonData.forEach(row => {
-            const name = row['Vaknaam'] || row['Naam'] || 'Onbekend Vak';
-            let category = row['Categorie'] || 'Generiek';
-            const block = row['Blok'] || row['Blok / Periode'] || 'Heel Jaar';
-            let weeks = parseInt(row['Duur'] || row['Weken'] || row['Aantal Weken']) || (category === 'BPV' ? 40 : 32);
-            let totalHours = parseFloat(row['Totaal Uren'] || row['Totaal Aantal Uur']) || 64;
-            let hoursWeek = parseFloat(row['Uren per week'] || row['Klokuren Per Week']) || (totalHours / weeks);
-
-            curriculumData[currentYear].subjects.push({
-              id: Date.now() + Math.random(),
-              name: String(name),
-              category: String(category),
-              block: String(block),
-              hoursWeek: Math.round(hoursWeek * 100) / 100,
-              weeks: weeks,
-              totalHours: Math.round(totalHours * 100) / 100,
-              content: String(row['Inhoud'] || ''),
-              competences: []
-            });
-            importedCount++;
-          });
-
-          saveData();
-          closeImportModal();
-          alert(`${importedCount} vak(ken) succesvol geïmporteerd!`);
-          renderDashboard();
-        } catch (err) { alert('Fout bij import: ' + err.message); }
-      };
-      reader.readAsArrayBuffer(file);
-      event.target.value = '';
-    }
-
-    // -------------------------------------------------------------
-    // EXCEL EXPORT MET 4 TABBLADEN
-    // -------------------------------------------------------------
-    function autoFitSheetColumns(rows) {
-      if (!rows || rows.length === 0) return [];
-      const keys = Object.keys(rows[0]);
-      return keys.map(key => {
-        const maxLen = rows.reduce((acc, row) => {
-          const val = row[key] !== undefined && row[key] !== null ? String(row[key]) : '';
-          return Math.max(acc, val.length);
-        }, key.length);
-        return { wch: Math.min(Math.max(maxLen + 3, 12), 55) };
-      });
-    }
-
-    function exportToExcel() {
-      const wb = XLSX.utils.book_new();
-      const sortedYears = getSortedYears();
-
-      const exportYears = (activeViewMode === 'compare' && selectedCompareYears.length > 0)
-        ? [...selectedCompareYears].sort((a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base', numeric: true }))
-        : sortedYears;
-
-      const summaryRows = [];
-      let sumBOT = 0, sumNormBOT = 0;
-      let sumBPV = 0, sumNormBPV = 0;
-      let sumFlex = 0, sumNormFlex = 0;
-
-      exportYears.forEach(year => {
-        const data = curriculumData[year];
-        if (!data) return;
-
-        let yBOT = 0, yBPV = 0, yFlex = 0;
-        (data.subjects || []).forEach(s => {
-          if (s.category === 'BPV') yBPV += (parseFloat(s.totalHours) || 0);
-          else if (s.category === 'Flexibel') yFlex += (parseFloat(s.totalHours) || 0);
-          else yBOT += (parseFloat(s.totalHours) || 0);
-        });
-
-        const nBOT = parseFloat(data.norms?.bot) || 0;
-        const nBPV = parseFloat(data.norms?.bpv) || 0;
-        const nFlex = parseFloat(data.norms?.flex) || 0;
-
-        yBOT = Math.round(yBOT * 100) / 100;
-        yBPV = Math.round(yBPV * 100) / 100;
-        yFlex = Math.round(yFlex * 100) / 100;
-
-        sumBOT += yBOT; sumNormBOT += nBOT;
-        sumBPV += yBPV; sumNormBPV += nBPV;
-        sumFlex += yFlex; sumNormFlex += nFlex;
-
-        summaryRows.push({
-          'Leerjaar': year,
-          'Crebo': data.crebo || '27183',
-          'Kwalificatie': CREBO_LABELS[data.crebo] || '',
-          'BOT Gepland (u)': yBOT,
-          'BOT Streefnorm (u)': nBOT,
-          'BOT Verschil (u)': Math.round((yBOT - nBOT) * 100) / 100,
-          'BPV Gepland (u)': yBPV,
-          'BPV Streefnorm (u)': nBPV,
-          'BPV Verschil (u)': Math.round((yBPV - nBPV) * 100) / 100,
-          'Flex Gepland (u)': yFlex,
-          'Flex Streefnorm (u)': nFlex,
-          'Flex Verschil (u)': Math.round((yFlex - nFlex) * 100) / 100,
-          'Totaal Gepland (u)': Math.round((yBOT + yBPV + yFlex) * 100) / 100,
-          'Totaal Streefnorm (u)': Math.round((nBOT + nBPV + nFlex) * 100) / 100
-        });
-      });
-
-      if (summaryRows.length > 0) {
-        summaryRows.push({
-          'Leerjaar': 'TOTAAL SELECTIE',
-          'Crebo': '',
-          'Kwalificatie': '',
-          'BOT Gepland (u)': Math.round(sumBOT * 100) / 100,
-          'BOT Streefnorm (u)': Math.round(sumNormBOT * 100) / 100,
-          'BOT Verschil (u)': Math.round((sumBOT - sumNormBOT) * 100) / 100,
-          'BPV Gepland (u)': Math.round(sumBPV * 100) / 100,
-          'BPV Streefnorm (u)': Math.round(sumNormBPV * 100) / 100,
-          'BPV Verschil (u)': Math.round((sumBPV - sumNormBPV) * 100) / 100,
-          'Flex Gepland (u)': Math.round(sumFlex * 100) / 100,
-          'Flex Streefnorm (u)': Math.round(sumNormFlex * 100) / 100,
-          'Flex Verschil (u)': Math.round((sumFlex - sumNormFlex) * 100) / 100,
-          'Totaal Gepland (u)': Math.round((sumBOT + sumBPV + sumFlex) * 100) / 100,
-          'Totaal Streefnorm (u)': Math.round((sumNormBOT + sumNormBPV + sumNormFlex) * 100) / 100
-        });
-      }
-
-      const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-      wsSummary['!cols'] = autoFitSheetColumns(summaryRows);
-      XLSX.utils.book_append_sheet(wb, wsSummary, 'Urensamenvatting');
-
-      const scheduleRows = [];
-      let p1Sum = 0, p2Sum = 0, p3Sum = 0, p4Sum = 0, totalSchedHours = 0;
-
-      exportYears.forEach(year => {
-        const data = curriculumData[year];
-        if (!data) return;
-
-        (data.subjects || []).forEach(subj => {
-          const periods = getPeriodsForBlock(subj.block);
-          const totalH = parseFloat(subj.totalHours) || 0;
-          const perPeriodH = Math.round((totalH / periods.length) * 100) / 100;
-
-          const p1 = periods.includes(1) ? perPeriodH : 0;
-          const p2 = periods.includes(2) ? perPeriodH : 0;
-          const p3 = periods.includes(3) ? perPeriodH : 0;
-          const p4 = periods.includes(4) ? perPeriodH : 0;
-
-          p1Sum += p1; p2Sum += p2; p3Sum += p3; p4Sum += p4;
-          totalSchedHours += totalH;
-
-          scheduleRows.push({
-            'Leerjaar': year,
-            'Crebo': data.crebo || '27183',
-            'Vaknaam': subj.name,
-            'Categorie': subj.category,
-            'Periode Indeling': subj.block,
-            'Duur (weken)': subj.weeks,
-            'Uren per week': subj.hoursWeek,
-            'Periode 1 (u)': p1,
-            'Periode 2 (u)': p2,
-            'Periode 3 (u)': p3,
-            'Periode 4 (u)': p4,
-            'Totaal Uren': totalH
-          });
-        });
-      });
-
-      if (scheduleRows.length > 0) {
-        scheduleRows.push({
-          'Leerjaar': 'TOTAAL UREN',
-          'Crebo': '',
-          'Vaknaam': '',
-          'Categorie': '',
-          'Periode Indeling': '',
-          'Duur (weken)': '',
-          'Uren per week': '',
-          'Periode 1 (u)': Math.round(p1Sum * 100) / 100,
-          'Periode 2 (u)': Math.round(p2Sum * 100) / 100,
-          'Periode 3 (u)': Math.round(p3Sum * 100) / 100,
-          'Periode 4 (u)': Math.round(p4Sum * 100) / 100,
-          'Totaal Uren': Math.round(totalSchedHours * 100) / 100
-        });
-      }
-
-      const wsSchedule = XLSX.utils.json_to_sheet(scheduleRows);
-      wsSchedule['!cols'] = autoFitSheetColumns(scheduleRows);
-      XLSX.utils.book_append_sheet(wb, wsSchedule, 'Perioderooster');
-
-      const matrixFilter = document.getElementById('matrixCreboFilter')?.value || 'all';
-      const matrixEisen = KWALIFICATIEDOSSIER_EISEN.filter(e => {
-        if (matrixFilter === 'all' || matrixFilter === '25414') return true;
-        if (matrixFilter === '27182' || matrixFilter === '23366') return e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2';
-        if (NIV4_CREBOS.includes(matrixFilter)) {
-          if (e.kerntaak === 'B1-K1' || e.kerntaak === 'B1-K2' || e.kerntaak === 'Projectmatig (K2)') return true;
-          if (matrixFilter === '27183' && e.kerntaak === 'P2-K1') return true;
-          if (matrixFilter === '27184' && e.kerntaak === 'P3-K1') return true;
-          if (matrixFilter === '27185' && e.kerntaak === 'P4-K1') return true;
-          if (matrixFilter === '27186' && e.kerntaak === 'P5-K1') return true;
-          return false;
-        }
-        return true;
-      });
-
-      const matrixRows = matrixEisen.map(e => {
-        const coveredBy = [];
-        exportYears.forEach(year => {
-          (curriculumData[year]?.subjects || []).forEach(subj => {
-            if (subj.competences && subj.competences.includes(e.id)) {
-              coveredBy.push(`${subj.name} (${year})`);
-            }
-          });
-        });
-
-        return {
-          'Eis ID': e.id,
-          'Kerntaak': e.kerntaak,
-          'Categorie': e.cat,
-          'Type': e.type,
-          'Omschrijving Vakkennis / Vaardigheid': e.tekst,
-          'Relevante Crebo\'s': e.crebos.join(', '),
-          'Status': coveredBy.length > 0 ? 'Afgedekt' : 'Niet afgedekt',
-          'Aantal Vakken': coveredBy.length,
-          'Afgedekt in Vak(ken)': coveredBy.length > 0 ? coveredBy.join('; ') : 'Nog niet toegewezen'
-        };
-      });
-
-      const wsMatrix = XLSX.utils.json_to_sheet(matrixRows);
-      wsMatrix['!cols'] = autoFitSheetColumns(matrixRows);
-      XLSX.utils.book_append_sheet(wb, wsMatrix, 'Dekkingsmatrix');
-
-      const detailRows = [];
-      exportYears.forEach(year => {
-        const data = curriculumData[year];
-        if (!data) return;
-
-        (data.subjects || []).forEach(subj => {
-          const readableCompetences = (subj.competences || []).map(cid => {
-            const found = KWALIFICATIEDOSSIER_EISEN.find(item => item.id === cid);
-            return found ? `[${found.kerntaak}] ${found.tekst}` : cid;
-          }).join('; ');
-
-          detailRows.push({
-            'Leerjaar': year,
-            'Crebo': data.crebo || '27183',
-            'Vaknaam': subj.name,
-            'Categorie': subj.category,
-            'Periode': subj.block,
-            'Uren per week': subj.hoursWeek,
-            'Aantal weken': subj.weeks,
-            'Totaal uren': subj.totalHours,
-            'Inhoud / Omschrijving': subj.content || '',
-            'Gekoppelde Kwalificatie-eisen': readableCompetences
-          });
-        });
-      });
-
-      if (detailRows.length > 0) {
-        const wsDetails = XLSX.utils.json_to_sheet(detailRows);
-        wsDetails['!cols'] = autoFitSheetColumns(detailRows);
-        XLSX.utils.book_append_sheet(wb, wsDetails, 'Vakkenlijst_Detail');
-      }
-
-      const dateStr = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `Curriculum_Overzicht_${dateStr}.xlsx`);
-    }
-
-    // -------------------------------------------------------------
-    // ENKELE 1-PAGINA A4 PDF EXPORT (PERIODEOVERZICHT MET ALLE VAKKEN PER PERIODE)
-    // -------------------------------------------------------------
-    async function exportToPDF() {
-      const currentYear = document.getElementById('yearSelect').value || 'Leerjaar';
-      const data = curriculumData[currentYear] || { crebo: '27183', norms: { bot: 700, bpv: 250, flex: 50 }, subjects: [] };
-      const crebo = data.crebo || '27183';
-      const creboLabel = CREBO_LABELS[crebo] || '';
-
-      const pdfBtn = document.getElementById('pdfExportBtn');
-      const originalBtnHtml = pdfBtn ? pdfBtn.innerHTML : '';
-      if (pdfBtn) {
-        pdfBtn.disabled = true;
-        pdfBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 1 A4 maken...';
-      }
-
-      const savedScrollX = window.scrollX || window.pageXOffset || 0;
-      const savedScrollY = window.scrollY || window.pageYOffset || 0;
-
-      // Verzamel vakken per periode (1 t/m 4) en bereken totalen
-      const periodItems = { 1: [], 2: [], 3: [], 4: [] };
-      const periodBOT = { 1: 0, 2: 0, 3: 0, 4: 0 };
-      const periodAll = { 1: 0, 2: 0, 3: 0, 4: 0 };
-      let totalBOT = 0, totalBPV = 0, totalFlex = 0;
-
-      (data.subjects || []).forEach(subj => {
-        const isBPV = subj.category === 'BPV';
-        const isFlex = subj.category === 'Flexibel';
-        const isBOT = !isBPV && !isFlex;
-        const totH = parseFloat(subj.totalHours) || 0;
-
-        if (isBPV) totalBPV += totH;
-        else if (isFlex) totalFlex += totH;
-        else totalBOT += totH;
-
-        const periods = getPeriodsForBlock(subj.block);
-        const hoursPerPeriod = totH / periods.length;
-
-        periods.forEach(p => {
-          periodAll[p] += hoursPerPeriod;
-          if (isBOT) periodBOT[p] += hoursPerPeriod;
-          periodItems[p].push({
-            name: subj.name,
-            category: subj.category,
-            hoursWeek: subj.hoursWeek,
-            periodHours: hoursPerPeriod,
-            totalHours: totH,
-            multiPeriod: periods.length > 1
-          });
-        });
-      });
-
-      const getCatStyle = (cat) => {
-        switch (cat) {
-          case 'Generiek': return 'background:#eef2ff; border-left:4px solid #4f46e5; color:#1e1b4b;';
-          case 'Beroepsspecifiek': return 'background:#f0f9ff; border-left:4px solid #0284c7; color:#0c4a6e;';
-          case 'Profiel': return 'background:#f5f3ff; border-left:4px solid #7c3aed; color:#2e1065;';
-          case 'Project': return 'background:#faf5ff; border-left:4px solid #9333ea; color:#3b0764;';
-          case 'BPV': return 'background:#ecfdf5; border-left:4px solid #059669; color:#064e3b;';
-          case 'Flexibel': return 'background:#fffbeb; border-left:4px solid #d97706; color:#78350f;';
-          default: return 'background:#f8fafc; border-left:4px solid #475569; color:#0f172a;';
-        }
-      };
-
-      const buildColumnHtml = (pNum) => {
-        const items = periodItems[pNum];
-        const cardsHtml = items.length === 0
-          ? `<div style="padding:10px; text-align:center; color:#94a3b8; font-size:10px; font-style:italic; background:#ffffff; border-radius:6px; border:1px dashed #cbd5e1;">Geen vakken ingedeeld</div>`
-          : items.map(item => `
-              <div style="${getCatStyle(item.category)} padding:5px 7px; border-radius:5px; border-top:1px solid #e2e8f0; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <div style="min-width:0;">
-                  <div style="font-weight:700; font-size:10.5px; line-height:1.2; word-break:break-word;">${item.name}</div>
-                  <div style="font-size:8.5px; opacity:0.85; margin-top:1px;">${item.category} • ${formatHours(item.hoursWeek)}u/wk</div>
-                </div>
-                <div style="text-align:right; font-family:monospace; white-space:nowrap; flex-shrink:0;">
-                  <div style="font-weight:700; font-size:10.5px;">${formatHours(item.periodHours)}u</div>
-                  ${item.multiPeriod ? `<div style="font-size:8px; opacity:0.75;">tot. ${formatHours(item.totalHours)}u</div>` : ''}
-                </div>
-              </div>
-            `).join('');
-
-        return `
-          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:5px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #312e81; padding-bottom:4px; margin-bottom:2px;">
-              <span style="font-weight:800; font-size:12px; color:#1e1b4b;">Periode ${pNum}</span>
-              <span style="font-family:monospace; font-weight:700; font-size:10.5px; color:#3730a3; background:#e0e7ff; padding:1px 6px; border-radius:4px;">
-                ${formatHours(periodBOT[pNum])}u BOT
-              </span>
-            </div>
-            <div style="display:flex; flex-direction:column; gap:4px;">
-              ${cardsHtml}
-            </div>
-            <div style="margin-top:auto; padding-top:4px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; font-size:9px; color:#475569; font-weight:600;">
-              <span>Aantal vakken: ${items.length}</span>
-              <span>Totaal periode: ${formatHours(periodAll[pNum])}u</span>
-            </div>
-          </div>
-        `;
-      };
-
-      const backdrop = document.createElement('div');
-      backdrop.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:99998;';
-
-      const wrapper = document.createElement('div');
-      wrapper.className = 'single-page-pdf-wrapper';
-      wrapper.innerHTML = `
-        <div id="onePagePdfTarget" style="font-family:system-ui,-apple-system,sans-serif; color:#0f172a; background:#ffffff;">
-          <!-- Koptekst -->
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #312e81; padding-bottom:8px; margin-bottom:10px;">
-            <div>
-              <div style="font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#4338ca;">Roosteroverzicht per Periode • Kwalificatiedossier Sport & Bewegen</div>
-              <h1 style="font-size:19px; font-weight:800; margin:1px 0 0 0; color:#1e1b4b;">${currentYear}</h1>
-              <div style="font-size:10px; color:#475569; margin-top:1px;">Crebo ${crebo} — ${creboLabel}</div>
-            </div>
-            <div style="display:flex; gap:8px; align-items:center; font-size:10px;">
-              <div style="background:#eef2ff; border:1px solid #c7d2fe; padding:4px 8px; border-radius:6px; text-align:right;">
-                <div style="font-size:8px; font-weight:700; color:#3730a3; text-transform:uppercase;">BOT Uren</div>
-                <div style="font-family:monospace; font-weight:800; color:#1e1b4b;">${formatHours(totalBOT)} / ${data.norms.bot}u</div>
-              </div>
-              <div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:4px 8px; border-radius:6px; text-align:right;">
-                <div style="font-size:8px; font-weight:700; color:#065f46; text-transform:uppercase;">BPV Uren</div>
-                <div style="font-family:monospace; font-weight:800; color:#064e3b;">${formatHours(totalBPV)} / ${data.norms.bpv}u</div>
-              </div>
-              <div style="background:#fffbeb; border:1px solid #fde68a; padding:4px 8px; border-radius:6px; text-align:right;">
-                <div style="font-size:8px; font-weight:700; color:#92400e; text-transform:uppercase;">Flexibel</div>
-                <div style="font-family:monospace; font-weight:800; color:#78350f;">${formatHours(totalFlex)} / ${data.norms.flex}u</div>
-              </div>
-              <div style="background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 8px; border-radius:6px; text-align:right;">
-                <div style="font-size:8px; font-weight:700; color:#334155; text-transform:uppercase;">Totaal</div>
-                <div style="font-family:monospace; font-weight:800; color:#0f172a;">${formatHours(totalBOT + totalBPV + totalFlex)}u</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4 Periode Kolommen -->
-          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; align-items:stretch;">
-            ${buildColumnHtml(1)}
-            ${buildColumnHtml(2)}
-            ${buildColumnHtml(3)}
-            ${buildColumnHtml(4)}
-          </div>
-
-          <!-- Compacte Legenda onderaan -->
-          <div style="margin-top:8px; padding-top:5px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; font-size:8.5px; color:#64748b;">
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <span><strong style="color:#4f46e5;">■</strong> Generiek</span>
-              <span><strong style="color:#0284c7;">■</strong> Beroepsspecifiek</span>
-              <span><strong style="color:#7c3aed;">■</strong> Profiel</span>
-              <span><strong style="color:#9333ea;">■</strong> Project</span>
-              <span><strong style="color:#059669;">■</strong> BPV (Stage)</span>
-              <span><strong style="color:#d97706;">■</strong> Flexibel</span>
-            </div>
-            <div>Datum: ${new Date().toLocaleDateString('nl-NL')}</div>
-          </div>
-        </div>
-      `;
-
-      document.body.appendChild(backdrop);
-      document.body.appendChild(wrapper);
-      window.scrollTo(0, 0);
-
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-      // Dynamisch schalen zodat de volledige weergave altijd gegarandeerd op 1 A4-liggend past
-      const target = document.getElementById('onePagePdfTarget');
-      const maxA4HeightPx = 735;
-      const actualHeight = target.scrollHeight;
-      if (actualHeight > maxA4HeightPx) {
-        const scaleRatio = Math.max(0.45, maxA4HeightPx / actualHeight);
-        target.style.transformOrigin = 'top left';
-        target.style.transform = `scale(${scaleRatio})`;
-        target.style.width = `${100 / scaleRatio}%`;
-        wrapper.style.height = `${Math.ceil(actualHeight * scaleRatio) + 28}px`;
-      }
-
-      const safeYearName = currentYear.replace(/\s+/g, '_');
-      const opt = {
-        margin: [0.18, 0.18, 0.18, 0.18],
-        filename: `Periodeoverzicht_${safeYearName}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          scrollX: 0,
-          scrollY: 0,
-          width: wrapper.offsetWidth,
-          height: wrapper.offsetHeight
-        },
-        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
-      };
-
-      try {
-        await html2pdf().set(opt).from(wrapper).save();
-      } finally {
-        wrapper.remove();
-        backdrop.remove();
-        window.scrollTo(savedScrollX, savedScrollY);
-        if (pdfBtn) {
-          pdfBtn.disabled = false;
-          pdfBtn.innerHTML = originalBtnHtml;
-        }
-      }
-    }
-
-    function exportJSONBackup() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(curriculumData, null, 2));
-      const a = document.createElement('a');
-      a.setAttribute("href", dataStr);
-      a.setAttribute("download", `curriculum_backup_${new Date().toISOString().slice(0,10)}.json`);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-
-    function importJSONBackup(event) {
-      if (isCurriculumLocked || isReadonlyMode) { alert('Ontgrendel de applicatie eerst.'); return; }
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          curriculumData = JSON.parse(e.target.result);
-          saveData();
-          populateYearSelect();
-          renderCompareCheckboxes();
-          loadCurrentYearData();
-          alert('Backup succesvol ingeladen!');
-        } catch(err) { alert('Fout bij backup import: ' + err.message); }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
-
-    window.onload = initApp;
-  </script>
-</body>
-</html>
