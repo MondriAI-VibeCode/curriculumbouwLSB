@@ -276,7 +276,7 @@
               </div>
             </div>
 
-            <!-- Normering (Eigen wachtwoord in Firestore) -->
+            <!-- Normering (Lokaal per sessie vergrendeld, wachtwoord in Firestore) -->
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
               <div class="flex justify-between items-center border-b pb-2 gap-2">
                 <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -765,7 +765,7 @@
         <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1.5">
           <label for="curriculumPassAdminInput" class="block font-bold text-slate-800 flex items-center justify-between">
             <span>3. Curriculum ontgrendelen (vakken bewerken)</span>
-            <span class="text-[10px] font-normal text-slate-500">Bewerkmodus</span>
+            <span class="text-[10px] font-normal text-slate-500">Bewerkmodus (lokale sessie)</span>
           </label>
           <div class="relative">
             <input type="password" id="curriculumPassAdminInput" required minlength="4" class="w-full bg-white border border-slate-300 rounded-lg p-2 pr-9 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -779,7 +779,7 @@
         <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1.5">
           <label for="normsPassAdminInput" class="block font-bold text-slate-800 flex items-center justify-between">
             <span>4. Streefnormen ontgrendelen (BOT / BPV / Flex)</span>
-            <span class="text-[10px] font-normal text-slate-500">Normering</span>
+            <span class="text-[10px] font-normal text-slate-500">Normering (lokale sessie)</span>
           </label>
           <div class="relative">
             <input type="password" id="normsPassAdminInput" required minlength="4" class="w-full bg-white border border-slate-300 rounded-lg p-2 pr-9 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -1270,25 +1270,34 @@
       "profielleerjaar 2"
     ];
 
+    // Alleen-lezen modus via URL (?weergave=overzicht) vooraf bepalen
+    let isReadonlyMode = false;
+    (function precheckReadonlyParam() {
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = (params.get('weergave') || '').toLowerCase();
+      if (modeParam === 'overzicht' || modeParam === 'management' || modeParam === 'print') {
+        isReadonlyMode = true;
+      }
+    })();
+
     let curriculumData = {};
     let activeViewMode = 'single';
     let selectedCompareYears = [];
-    let isCurriculumLocked = true;
+
+    // Lokale vergrendelingsstatus per browser/sessie (niet gedeeld via Firestore)
+    let isCurriculumLocked = isReadonlyMode ? true : (sessionStorage.getItem('mbo_curriculum_locked_session') !== 'false');
     let curriculumPassword = '';
 
     // Startscherm wachtwoord (opgeslagen in Firebase Firestore onder 'startUnlockPassword')
     let startScreenPassword = 'MON2026!';
     let isStartAuthenticated = sessionStorage.getItem('mbo_curriculum_start_auth') === 'true';
 
-    // Aparte vergrendelingsstatus voor Streefnormen
-    let isNormsLocked = true;
+    // Lokale vergrendelingsstatus per browser/sessie voor Streefnormen
+    let isNormsLocked = isReadonlyMode ? true : (sessionStorage.getItem('mbo_norms_locked_session') !== 'false');
     let normsPassword = 'Niek1976!';
 
     // Beheerderstool wachtwoord (opgeslagen in Firebase Firestore onder 'adminUnlockPassword')
     let adminPassword = 'Niek1976!';
-
-    // Alleen-lezen modus via URL (?weergave=overzicht)
-    let isReadonlyMode = false;
 
     // Drag & Drop state (Periodekolommen)
     let draggedSubjectId = null;
@@ -1297,6 +1306,11 @@
     // Drag & Drop state (Gestapelde urenopbouw)
     let draggedStackSubjectId = null;
     let draggedStackGroup = null;
+
+    function syncSessionLockStorage() {
+      sessionStorage.setItem('mbo_curriculum_locked_session', String(isCurriculumLocked));
+      sessionStorage.setItem('mbo_norms_locked_session', String(isNormsLocked));
+    }
 
     // Hulpfunctie voor oog-icoontjes bij wachtwoordvelden
     function togglePasswordField(inputId, iconId) {
@@ -1448,13 +1462,14 @@
     function logoutStartScreen() {
       isStartAuthenticated = false;
       sessionStorage.removeItem('mbo_curriculum_start_auth');
+      isCurriculumLocked = true;
+      isNormsLocked = true;
+      sessionStorage.removeItem('mbo_curriculum_locked_session');
+      sessionStorage.removeItem('mbo_norms_locked_session');
       cancelEditSubject();
       closeAdminPanelModal();
       closeAdminAuthModal();
-      if (!isCurriculumLocked) {
-        isCurriculumLocked = true;
-        applyLockState();
-      }
+      applyLockState();
       updateAuthUI();
     }
 
@@ -1469,6 +1484,7 @@
       if (modeParam === 'overzicht' || modeParam === 'management' || modeParam === 'print') {
         isReadonlyMode = true;
         isCurriculumLocked = true;
+        isNormsLocked = true;
         document.body.classList.add('readonly-mode');
         document.getElementById('readonlyBanner').classList.remove('hidden');
       }
@@ -1498,6 +1514,8 @@
 
     function exitReadonlyMode() {
       isReadonlyMode = false;
+      isCurriculumLocked = sessionStorage.getItem('mbo_curriculum_locked_session') !== 'false';
+      isNormsLocked = sessionStorage.getItem('mbo_norms_locked_session') !== 'false';
       document.body.classList.remove('readonly-mode');
       document.getElementById('readonlyBanner').classList.add('hidden');
       const url = new URL(window.location.href);
@@ -1506,6 +1524,7 @@
       window.history.replaceState({}, '', url.toString());
       updateAuthUI();
       applyLockState();
+      renderDashboard();
     }
 
     function syncReadonlyYear(val) {
@@ -1566,15 +1585,13 @@
       return { bot: 550, bpv: 400, flex: 50 };
     }
 
-    // FIREBASE DATA & WACHTWOORD FUNCTIES
+    // FIREBASE DATA & WACHTWOORD FUNCTIES (Lock-status blijft lokaal per sessie)
     function saveData() {
       if (isReadonlyMode) return;
       db.collection('curriculum').doc('hoofd_data').set({
         curriculumData: curriculumData,
-        isCurriculumLocked: isCurriculumLocked,
         unlockPassword: curriculumPassword || 'mon1234',
         startUnlockPassword: startScreenPassword || 'MON2026!',
-        isNormsLocked: isNormsLocked,
         normsUnlockPassword: normsPassword || 'Niek1976!',
         adminUnlockPassword: adminPassword || 'Niek1976!',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1606,9 +1623,13 @@
         if (doc.exists) {
           const data = doc.data();
           curriculumData = data.curriculumData || {};
-          isCurriculumLocked = isReadonlyMode ? true : (data.isCurriculumLocked !== undefined ? data.isCurriculumLocked : true);
-          isNormsLocked = isReadonlyMode ? true : (data.isNormsLocked !== undefined ? data.isNormsLocked : true);
-          
+
+          // Lock-status wordt bewust NIET uit Firestore gehaald, maar lokaal per sessie beheerd
+          if (isReadonlyMode) {
+            isCurriculumLocked = true;
+            isNormsLocked = true;
+          }
+
           const updates = {};
           if (data.unlockPassword) {
             curriculumPassword = data.unlockPassword;
@@ -1711,11 +1732,11 @@
     function toggleGlobalLock() {
       if (isReadonlyMode) return;
       if (isCurriculumLocked) {
-        const pass = prompt('Voer het wachtwoord in om het geborgde curriculum te ontgrendelen:');
+        const pass = prompt('Voer het wachtwoord in om het curriculum in deze sessie te ontgrendelen:');
         if (pass === null) return;
         if (pass === curriculumPassword) {
           isCurriculumLocked = false;
-          saveData();
+          syncSessionLockStorage();
           applyLockState();
           renderDashboard();
         } else {
@@ -1724,7 +1745,7 @@
       } else {
         cancelEditSubject();
         isCurriculumLocked = true;
-        saveData();
+        syncSessionLockStorage();
         applyLockState();
         renderDashboard();
       }
@@ -1733,18 +1754,18 @@
     function toggleNormsLock() {
       if (isReadonlyMode) return;
       if (isNormsLocked) {
-        const pass = prompt('Voer het wachtwoord in om de streefnormen te ontgrendelen:');
+        const pass = prompt('Voer het wachtwoord in om de streefnormen in deze sessie te ontgrendelen:');
         if (pass === null) return;
         if (pass === normsPassword) {
           isNormsLocked = false;
-          saveData();
+          syncSessionLockStorage();
           applyLockState();
         } else {
           alert('Onjuist wachtwoord voor de streefnormen!');
         }
       } else {
         isNormsLocked = true;
-        saveData();
+        syncSessionLockStorage();
         applyLockState();
       }
     }
@@ -1778,7 +1799,7 @@
         lockBtnText.textContent = 'Borgen & Vergrendelen';
         lockBtnIcon.className = 'fa-solid fa-lock-open';
         badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
-        badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief</span>';
+        badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief (Deze sessie)</span>';
         if (dragHintText) dragHintText.textContent = 'Sleep vakblokjes naar een andere periode of wijzig de volgorde binnen een kolom';
         if (stackDragHintText) stackDragHintText.textContent = 'Op kleur gesorteerd • Versleep blokjes om de stapelvolgorde aan te passen';
       }
@@ -3564,27 +3585,23 @@
       const opt = {
         margin: [0.18, 0.18, 0.18, 0.18],
         filename: `Periodeoverzicht_${safeYearName}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
+        image: { type: 'jpeg', quality: 0.96 },
         html2canvas: {
           scale: 2,
           useCORS: true,
-          backgroundColor: '#ffffff',
           scrollX: 0,
           scrollY: 0,
-          width: wrapper.offsetWidth,
-          height: wrapper.offsetHeight
+          windowWidth: 1122
         },
-        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
+        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' },
+        pagebreak: { mode: ['avoid-all'] }
       };
 
       try {
-        await html2pdf().set(opt).from(wrapper).save();
-      } catch (err) {
-        console.error('Fout bij PDF genereren:', err);
-        alert('Er ging iets mis bij het aanmaken van de PDF: ' + err.message);
+        await html2pdf().set(opt).from(target).save();
       } finally {
-        wrapper.remove();
-        backdrop.remove();
+        if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+        if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         window.scrollTo(savedScrollX, savedScrollY);
         if (pdfBtn) {
           pdfBtn.disabled = false;
@@ -3594,16 +3611,27 @@
     }
 
     function exportJSONBackup() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(curriculumData, null, 2));
-      const a = document.createElement('a');
-      a.setAttribute("href", dataStr);
-      a.setAttribute("download", `Curriculum_Backup_${new Date().toISOString().slice(0,10)}.json`);
-      document.body.appendChild(a);
-      a.click(); a.remove();
+      const exportPayload = {
+        curriculumData,
+        passwords: {
+          unlockPassword: curriculumPassword,
+          startUnlockPassword: startScreenPassword,
+          normsUnlockPassword: normsPassword,
+          adminUnlockPassword: adminPassword
+        },
+        exportedAt: new Date().toISOString()
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Curriculum_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function importJSONBackup(event) {
-      if (isCurriculumLocked || isReadonlyMode) { alert('Ontgrendel het curriculum eerst om een backup in te laden.'); return; }
+      if (isCurriculumLocked || isReadonlyMode) { alert('Het curriculum is geborgd.'); return; }
       const file = event.target.files[0];
       if (!file) return;
 
@@ -3611,20 +3639,30 @@
       reader.onload = function(e) {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          if (parsed && parsed.curriculumData) {
+            curriculumData = parsed.curriculumData;
+            if (parsed.passwords) {
+              if (parsed.passwords.unlockPassword) curriculumPassword = parsed.passwords.unlockPassword;
+              if (parsed.passwords.startUnlockPassword) startScreenPassword = parsed.passwords.startUnlockPassword;
+              if (parsed.passwords.normsUnlockPassword) normsPassword = parsed.passwords.normsUnlockPassword;
+              if (parsed.passwords.adminUnlockPassword) adminPassword = parsed.passwords.adminUnlockPassword;
+            }
+          } else {
             curriculumData = parsed;
-            selectedCompareYears = getSortedYears();
-            saveData();
-            populateYearSelect(); renderCompareCheckboxes(); loadCurrentYearData();
-            alert('Backup succesvol ingeladen en opgeslagen in de Cloud!');
-          } else { alert('Ongeldig backup bestand.'); }
-        } catch (err) { alert('Fout bij inlezen bestand: ' + err.message); }
+          }
+          selectedCompareYears = getSortedYears();
+          saveData();
+          populateYearSelect();
+          renderCompareCheckboxes();
+          loadCurrentYearData();
+          alert("Backup succesvol hersteld in Firebase Cloud!");
+        } catch (err) { alert("Fout bij lezen backup bestand."); }
       };
       reader.readAsText(file);
       event.target.value = '';
     }
 
-    window.addEventListener('DOMContentLoaded', initApp);
+    window.onload = initApp;
   </script>
 </body>
 </html>
