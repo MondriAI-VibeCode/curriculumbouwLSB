@@ -276,7 +276,7 @@
               </div>
             </div>
 
-            <!-- Normering (Lokaal per sessie vergrendeld, wachtwoord in Firestore) -->
+            <!-- Normering (Eigen wachtwoord in Firestore) -->
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
               <div class="flex justify-between items-center border-b pb-2 gap-2">
                 <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -316,10 +316,6 @@
               <form onsubmit="saveSubjectForm(event)" class="space-y-3 text-sm">
                 <input type="hidden" id="editSubjectId" value="">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Naam van het vak</label>
-                  <input type="text" id="subjName" required placeholder="bijv. Didactiek of BPV Stage" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
-                </div>
-                <div>
                   <label class="block text-xs font-medium text-slate-600 mb-1">Categorie</label>
                   <select id="subjCategory" onchange="handleCategoryChange()" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
                     <option value="Generiek">Generiek Deel</option>
@@ -328,6 +324,16 @@
                     <option value="Project">Projecten</option>
                     <option value="BPV">BPV (Stage)</option>
                     <option value="Flexibel">Flexibel</option>
+                  </select>
+                </div>
+                <div>
+                  <label id="subjNameLabel" class="block text-xs font-medium text-slate-600 mb-1">Naam van het vak</label>
+                  <input type="text" id="subjName" required placeholder="bijv. Didactiek" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 lock-disable">
+                  <select id="subjNameBpvSelect" class="hidden w-full border border-emerald-400 bg-emerald-50/40 rounded-lg p-2 font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 lock-disable">
+                    <option value="Hoofdstage">Hoofdstage</option>
+                    <option value="Keuzedeelstage">Keuzedeelstage</option>
+                    <option value="Evenementenbegeleiding">Evenementenbegeleiding</option>
+                    <option value="Streetsportstage (niv 2)">Streetsportstage (niv 2)</option>
                   </select>
                 </div>
 
@@ -765,7 +771,7 @@
         <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1.5">
           <label for="curriculumPassAdminInput" class="block font-bold text-slate-800 flex items-center justify-between">
             <span>3. Curriculum ontgrendelen (vakken bewerken)</span>
-            <span class="text-[10px] font-normal text-slate-500">Bewerkmodus (lokale sessie)</span>
+            <span class="text-[10px] font-normal text-slate-500">Bewerkmodus</span>
           </label>
           <div class="relative">
             <input type="password" id="curriculumPassAdminInput" required minlength="4" class="w-full bg-white border border-slate-300 rounded-lg p-2 pr-9 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -779,7 +785,7 @@
         <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1.5">
           <label for="normsPassAdminInput" class="block font-bold text-slate-800 flex items-center justify-between">
             <span>4. Streefnormen ontgrendelen (BOT / BPV / Flex)</span>
-            <span class="text-[10px] font-normal text-slate-500">Normering (lokale sessie)</span>
+            <span class="text-[10px] font-normal text-slate-500">Normering</span>
           </label>
           <div class="relative">
             <input type="password" id="normsPassAdminInput" required minlength="4" class="w-full bg-white border border-slate-300 rounded-lg p-2 pr-9 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -975,6 +981,14 @@
       '27185': 'Bewegingsagoog (Niv 4)',
       '27186': 'Trainer-coach/Instructeur (Niv 4)'
     };
+
+    // Toegestane BPV namen
+    const BPV_ALLOWED_NAMES = [
+      'Hoofdstage',
+      'Keuzedeelstage',
+      'Evenementenbegeleiding',
+      'Streetsportstage (niv 2)'
+    ];
 
     // Kleur- en categorievolgorde voor de gestapelde urenopbouw
     const CATEGORY_COLOR_ORDER = {
@@ -1270,34 +1284,25 @@
       "profielleerjaar 2"
     ];
 
-    // Alleen-lezen modus via URL (?weergave=overzicht) vooraf bepalen
-    let isReadonlyMode = false;
-    (function precheckReadonlyParam() {
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = (params.get('weergave') || '').toLowerCase();
-      if (modeParam === 'overzicht' || modeParam === 'management' || modeParam === 'print') {
-        isReadonlyMode = true;
-      }
-    })();
-
     let curriculumData = {};
     let activeViewMode = 'single';
     let selectedCompareYears = [];
-
-    // Lokale vergrendelingsstatus per browser/sessie (niet gedeeld via Firestore)
-    let isCurriculumLocked = isReadonlyMode ? true : (sessionStorage.getItem('mbo_curriculum_locked_session') !== 'false');
+    let isCurriculumLocked = true;
     let curriculumPassword = '';
 
     // Startscherm wachtwoord (opgeslagen in Firebase Firestore onder 'startUnlockPassword')
     let startScreenPassword = 'MON2026!';
     let isStartAuthenticated = sessionStorage.getItem('mbo_curriculum_start_auth') === 'true';
 
-    // Lokale vergrendelingsstatus per browser/sessie voor Streefnormen
-    let isNormsLocked = isReadonlyMode ? true : (sessionStorage.getItem('mbo_norms_locked_session') !== 'false');
+    // Aparte vergrendelingsstatus voor Streefnormen
+    let isNormsLocked = true;
     let normsPassword = 'Niek1976!';
 
     // Beheerderstool wachtwoord (opgeslagen in Firebase Firestore onder 'adminUnlockPassword')
     let adminPassword = 'Niek1976!';
+
+    // Alleen-lezen modus via URL (?weergave=overzicht)
+    let isReadonlyMode = false;
 
     // Drag & Drop state (Periodekolommen)
     let draggedSubjectId = null;
@@ -1306,11 +1311,6 @@
     // Drag & Drop state (Gestapelde urenopbouw)
     let draggedStackSubjectId = null;
     let draggedStackGroup = null;
-
-    function syncSessionLockStorage() {
-      sessionStorage.setItem('mbo_curriculum_locked_session', String(isCurriculumLocked));
-      sessionStorage.setItem('mbo_norms_locked_session', String(isNormsLocked));
-    }
 
     // Hulpfunctie voor oog-icoontjes bij wachtwoordvelden
     function togglePasswordField(inputId, iconId) {
@@ -1462,14 +1462,13 @@
     function logoutStartScreen() {
       isStartAuthenticated = false;
       sessionStorage.removeItem('mbo_curriculum_start_auth');
-      isCurriculumLocked = true;
-      isNormsLocked = true;
-      sessionStorage.removeItem('mbo_curriculum_locked_session');
-      sessionStorage.removeItem('mbo_norms_locked_session');
       cancelEditSubject();
       closeAdminPanelModal();
       closeAdminAuthModal();
-      applyLockState();
+      if (!isCurriculumLocked) {
+        isCurriculumLocked = true;
+        applyLockState();
+      }
       updateAuthUI();
     }
 
@@ -1484,7 +1483,6 @@
       if (modeParam === 'overzicht' || modeParam === 'management' || modeParam === 'print') {
         isReadonlyMode = true;
         isCurriculumLocked = true;
-        isNormsLocked = true;
         document.body.classList.add('readonly-mode');
         document.getElementById('readonlyBanner').classList.remove('hidden');
       }
@@ -1514,8 +1512,6 @@
 
     function exitReadonlyMode() {
       isReadonlyMode = false;
-      isCurriculumLocked = sessionStorage.getItem('mbo_curriculum_locked_session') !== 'false';
-      isNormsLocked = sessionStorage.getItem('mbo_norms_locked_session') !== 'false';
       document.body.classList.remove('readonly-mode');
       document.getElementById('readonlyBanner').classList.add('hidden');
       const url = new URL(window.location.href);
@@ -1524,7 +1520,6 @@
       window.history.replaceState({}, '', url.toString());
       updateAuthUI();
       applyLockState();
-      renderDashboard();
     }
 
     function syncReadonlyYear(val) {
@@ -1585,13 +1580,15 @@
       return { bot: 550, bpv: 400, flex: 50 };
     }
 
-    // FIREBASE DATA & WACHTWOORD FUNCTIES (Lock-status blijft lokaal per sessie)
+    // FIREBASE DATA & WACHTWOORD FUNCTIES
     function saveData() {
       if (isReadonlyMode) return;
       db.collection('curriculum').doc('hoofd_data').set({
         curriculumData: curriculumData,
+        isCurriculumLocked: isCurriculumLocked,
         unlockPassword: curriculumPassword || 'mon1234',
         startUnlockPassword: startScreenPassword || 'MON2026!',
+        isNormsLocked: isNormsLocked,
         normsUnlockPassword: normsPassword || 'Niek1976!',
         adminUnlockPassword: adminPassword || 'Niek1976!',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1623,13 +1620,9 @@
         if (doc.exists) {
           const data = doc.data();
           curriculumData = data.curriculumData || {};
-
-          // Lock-status wordt bewust NIET uit Firestore gehaald, maar lokaal per sessie beheerd
-          if (isReadonlyMode) {
-            isCurriculumLocked = true;
-            isNormsLocked = true;
-          }
-
+          isCurriculumLocked = isReadonlyMode ? true : (data.isCurriculumLocked !== undefined ? data.isCurriculumLocked : true);
+          isNormsLocked = isReadonlyMode ? true : (data.isNormsLocked !== undefined ? data.isNormsLocked : true);
+          
           const updates = {};
           if (data.unlockPassword) {
             curriculumPassword = data.unlockPassword;
@@ -1732,11 +1725,11 @@
     function toggleGlobalLock() {
       if (isReadonlyMode) return;
       if (isCurriculumLocked) {
-        const pass = prompt('Voer het wachtwoord in om het curriculum in deze sessie te ontgrendelen:');
+        const pass = prompt('Voer het wachtwoord in om het geborgde curriculum te ontgrendelen:');
         if (pass === null) return;
         if (pass === curriculumPassword) {
           isCurriculumLocked = false;
-          syncSessionLockStorage();
+          saveData();
           applyLockState();
           renderDashboard();
         } else {
@@ -1745,7 +1738,7 @@
       } else {
         cancelEditSubject();
         isCurriculumLocked = true;
-        syncSessionLockStorage();
+        saveData();
         applyLockState();
         renderDashboard();
       }
@@ -1754,18 +1747,18 @@
     function toggleNormsLock() {
       if (isReadonlyMode) return;
       if (isNormsLocked) {
-        const pass = prompt('Voer het wachtwoord in om de streefnormen in deze sessie te ontgrendelen:');
+        const pass = prompt('Voer het wachtwoord in om de streefnormen te ontgrendelen:');
         if (pass === null) return;
         if (pass === normsPassword) {
           isNormsLocked = false;
-          syncSessionLockStorage();
+          saveData();
           applyLockState();
         } else {
           alert('Onjuist wachtwoord voor de streefnormen!');
         }
       } else {
         isNormsLocked = true;
-        syncSessionLockStorage();
+        saveData();
         applyLockState();
       }
     }
@@ -1799,7 +1792,7 @@
         lockBtnText.textContent = 'Borgen & Vergrendelen';
         lockBtnIcon.className = 'fa-solid fa-lock-open';
         badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full font-bold flex items-center gap-1.5";
-        badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief (Deze sessie)</span>';
+        badge.innerHTML = '<i class="fa-solid fa-lock-open text-amber-400"></i> <span>Bewerkmodus Actief</span>';
         if (dragHintText) dragHintText.textContent = 'Sleep vakblokjes naar een andere periode of wijzig de volgorde binnen een kolom';
         if (stackDragHintText) stackDragHintText.textContent = 'Op kleur gesorteerd • Versleep blokjes om de stapelvolgorde aan te passen';
       }
@@ -2210,9 +2203,36 @@
       renderDashboard();
     }
 
+    // Schakelt tussen vrij tekstveld en de 4 vaste BPV-keuzes
+    function syncSubjectNameInputMode(category, preferredBpvName = null) {
+      const nameInput = document.getElementById('subjName');
+      const bpvSelect = document.getElementById('subjNameBpvSelect');
+      const nameLabel = document.getElementById('subjNameLabel');
+
+      if (category === 'BPV') {
+        nameInput.classList.add('hidden');
+        nameInput.required = false;
+        bpvSelect.classList.remove('hidden');
+        nameLabel.textContent = 'Soort BPV (kies uit 4 opties)';
+
+        if (preferredBpvName && BPV_ALLOWED_NAMES.includes(preferredBpvName)) {
+          bpvSelect.value = preferredBpvName;
+        } else if (!BPV_ALLOWED_NAMES.includes(bpvSelect.value)) {
+          bpvSelect.value = BPV_ALLOWED_NAMES[0];
+        }
+      } else {
+        bpvSelect.classList.add('hidden');
+        nameInput.classList.remove('hidden');
+        nameInput.required = true;
+        nameLabel.textContent = 'Naam van het vak';
+      }
+    }
+
     function handleCategoryChange() {
       const category = document.getElementById('subjCategory').value;
       const durationSelect = document.getElementById('subjDuration');
+      syncSubjectNameInputMode(category);
+
       if (category === 'BPV') {
         durationSelect.value = '40';
         recalculateHours('duration');
@@ -2258,8 +2278,13 @@
 
       const currentYear = document.getElementById('yearSelect').value;
       const editId = document.getElementById('editSubjectId').value;
-      const name = document.getElementById('subjName').value.trim();
       const category = document.getElementById('subjCategory').value;
+      const name = category === 'BPV'
+        ? document.getElementById('subjNameBpvSelect').value
+        : document.getElementById('subjName').value.trim();
+
+      if (!name) return;
+
       const block = document.getElementById('subjBlock').value;
       const weeks = parseInt(document.getElementById('subjDuration').value);
       const hoursWeek = Math.round((parseFloat(document.getElementById('subjHoursWeek').value) || 0) * 100) / 100;
@@ -2316,8 +2341,15 @@
       }
 
       document.getElementById('editSubjectId').value = subject.id;
-      document.getElementById('subjName').value = subject.name;
       document.getElementById('subjCategory').value = subject.category;
+
+      if (subject.category === 'BPV') {
+        syncSubjectNameInputMode('BPV', subject.name);
+        document.getElementById('subjName').value = '';
+      } else {
+        syncSubjectNameInputMode(subject.category);
+        document.getElementById('subjName').value = subject.name;
+      }
 
       const blockSelect = document.getElementById('subjBlock');
       if (!Array.from(blockSelect.options).some(opt => opt.value === subject.block)) {
@@ -2373,8 +2405,10 @@
     }
 
     function resetSubjectFormFields() {
-      document.getElementById('subjName').value = '';
       document.getElementById('subjCategory').value = 'Generiek';
+      syncSubjectNameInputMode('Generiek');
+      document.getElementById('subjName').value = '';
+      document.getElementById('subjNameBpvSelect').value = BPV_ALLOWED_NAMES[0];
       document.getElementById('subjBlock').value = 'Heel Jaar';
       document.getElementById('subjDuration').value = '32';
       document.getElementById('subjHoursWeek').value = '2';
@@ -3119,7 +3153,7 @@
           'Inhoud': 'Anatomie, fysiologie en trainingsprincipes'
         },
         {
-          'Vaknaam': 'BPV Stage',
+          'Vaknaam': 'Hoofdstage',
           'Categorie': 'BPV',
           'Blok': 'Heel Jaar',
           'Duur': 40,
@@ -3149,8 +3183,17 @@
           let importedCount = 0;
 
           jsonData.forEach(row => {
-            const name = row['Vaknaam'] || row['Naam'] || 'Onbekend Vak';
-            let category = row['Categorie'] || 'Generiek';
+            let category = String(row['Categorie'] || 'Generiek').trim();
+            let rawName = String(row['Vaknaam'] || row['Naam'] || '').trim();
+            let name = rawName || 'Onbekend Vak';
+
+            // Bij BPV alleen de 4 toegestane namen gebruiken
+            if (category.toUpperCase() === 'BPV') {
+              category = 'BPV';
+              const matchedBpv = BPV_ALLOWED_NAMES.find(n => n.toLowerCase() === rawName.toLowerCase());
+              name = matchedBpv || BPV_ALLOWED_NAMES[0];
+            }
+
             const block = row['Blok'] || row['Blok / Periode'] || 'Heel Jaar';
             let weeks = parseInt(row['Duur'] || row['Weken'] || row['Aantal Weken']) || (category === 'BPV' ? 40 : 32);
             let totalHours = parseFloat(row['Totaal Uren'] || row['Totaal Aantal Uur']) || 64;
@@ -3549,17 +3592,17 @@
             ${buildColumnHtml(4)}
           </div>
 
-          <!-- Compacte Legenda onderaan -->
-          <div style="margin-top:8px; padding-top:5px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; font-size:8.5px; color:#64748b;">
+          <!-- Voettekst & Legenda -->
+          <div style="margin-top:8px; padding-top:6px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; font-size:8.5px; color:#64748b;">
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <span><strong style="color:#4f46e5;">■</strong> Generiek</span>
               <span><strong style="color:#0284c7;">■</strong> Beroepsspecifiek</span>
               <span><strong style="color:#7c3aed;">■</strong> Profiel</span>
-              <span><strong style="color:#9333ea;">■</strong> Project</span>
+              <span><strong style="color:#9333ea;">■</strong> Projecten</span>
               <span><strong style="color:#059669;">■</strong> BPV (Stage)</span>
               <span><strong style="color:#d97706;">■</strong> Flexibel</span>
             </div>
-            <div>Datum: ${new Date().toLocaleDateString('nl-NL')}</div>
+            <div>Gegenereerd op ${new Date().toLocaleDateString('nl-NL')} • Curriculum Bouwer MBO</div>
           </div>
         </div>
       `;
@@ -3570,38 +3613,51 @@
 
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-      const target = document.getElementById('onePagePdfTarget');
-      const maxA4HeightPx = 735;
-      const actualHeight = target.scrollHeight;
-      if (actualHeight > maxA4HeightPx) {
-        const scaleRatio = Math.max(0.45, maxA4HeightPx / actualHeight);
-        target.style.transformOrigin = 'top left';
-        target.style.transform = `scale(${scaleRatio})`;
-        target.style.width = `${100 / scaleRatio}%`;
-        wrapper.style.height = `${Math.ceil(actualHeight * scaleRatio) + 28}px`;
-      }
-
-      const safeYearName = currentYear.replace(/\s+/g, '_');
-      const opt = {
-        margin: [0.18, 0.18, 0.18, 0.18],
-        filename: `Periodeoverzicht_${safeYearName}.pdf`,
-        image: { type: 'jpeg', quality: 0.96 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          scrollX: 0,
-          scrollY: 0,
-          windowWidth: 1122
-        },
-        jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' },
-        pagebreak: { mode: ['avoid-all'] }
-      };
-
       try {
-        await html2pdf().set(opt).from(target).save();
+        const targetEl = document.getElementById('onePagePdfTarget');
+        const contentWidth = targetEl.scrollWidth || 1122;
+        const contentHeight = targetEl.scrollHeight || 760;
+
+        const maxPageHeight = 760;
+        const scaleFit = contentHeight > maxPageHeight ? (maxPageHeight / contentHeight) : 1;
+
+        const safeFileName = `Periodeoverzicht_${currentYear.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+
+        const opt = {
+          margin: [4, 4, 4, 4],
+          filename: safeFileName,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            scrollX: 0,
+            scrollY: 0,
+            width: contentWidth,
+            height: contentHeight,
+            windowWidth: contentWidth
+          },
+          jsPDF: {
+            unit: 'pt',
+            format: 'a4',
+            orientation: 'landscape'
+          },
+          pagebreak: { mode: ['avoid-all'] }
+        };
+
+        if (scaleFit < 1) {
+          targetEl.style.transformOrigin = 'top left';
+          targetEl.style.transform = `scale(${scaleFit})`;
+          targetEl.style.width = `${Math.round(contentWidth / scaleFit)}px`;
+        }
+
+        await html2pdf().set(opt).from(targetEl).save();
+      } catch (err) {
+        console.error('Fout bij genereren 1-pagina PDF:', err);
+        alert('Er ging iets mis bij het maken van de PDF: ' + err.message);
       } finally {
-        if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
-        if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         window.scrollTo(savedScrollX, savedScrollY);
         if (pdfBtn) {
           pdfBtn.disabled = false;
@@ -3611,58 +3667,36 @@
     }
 
     function exportJSONBackup() {
-      const exportPayload = {
-        curriculumData,
-        passwords: {
-          unlockPassword: curriculumPassword,
-          startUnlockPassword: startScreenPassword,
-          normsUnlockPassword: normsPassword,
-          adminUnlockPassword: adminPassword
-        },
-        exportedAt: new Date().toISOString()
-      };
-      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Curriculum_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(curriculumData, null, 2));
+      const dlAnchorElem = document.createElement('a');
+      dlAnchorElem.setAttribute("href", dataStr);
+      dlAnchorElem.setAttribute("download", `Curriculum_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+      dlAnchorElem.click();
     }
 
     function importJSONBackup(event) {
       if (isCurriculumLocked || isReadonlyMode) { alert('Het curriculum is geborgd.'); return; }
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.curriculumData) {
-            curriculumData = parsed.curriculumData;
-            if (parsed.passwords) {
-              if (parsed.passwords.unlockPassword) curriculumPassword = parsed.passwords.unlockPassword;
-              if (parsed.passwords.startUnlockPassword) startScreenPassword = parsed.passwords.startUnlockPassword;
-              if (parsed.passwords.normsUnlockPassword) normsPassword = parsed.passwords.normsUnlockPassword;
-              if (parsed.passwords.adminUnlockPassword) adminPassword = parsed.passwords.adminUnlockPassword;
-            }
-          } else {
-            curriculumData = parsed;
+          const imported = JSON.parse(e.target.result);
+          if (imported && typeof imported === 'object') {
+            curriculumData = imported;
+            selectedCompareYears = getSortedYears();
+            saveData();
+            populateYearSelect();
+            renderCompareCheckboxes();
+            loadCurrentYearData();
+            alert('Backup succesvol ingeladen en opgeslagen in de Cloud!');
           }
-          selectedCompareYears = getSortedYears();
-          saveData();
-          populateYearSelect();
-          renderCompareCheckboxes();
-          loadCurrentYearData();
-          alert("Backup succesvol hersteld in Firebase Cloud!");
-        } catch (err) { alert("Fout bij lezen backup bestand."); }
+        } catch (err) { alert('Fout bij het lezen van de backup: ' + err.message); }
       };
       reader.readAsText(file);
-      event.target.value = '';
     }
 
-    window.onload = initApp;
+    window.addEventListener('DOMContentLoaded', initApp);
   </script>
 </body>
 </html>
